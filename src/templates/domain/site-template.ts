@@ -1,3 +1,4 @@
+import { templateMetadata, validateTemplateMetadata, type TemplateMetadata } from "./template-metadata.js";
 import { ApplicationError } from "../../app/errors/application-error.js";
 
 export const SITE_TEMPLATE_STATUSES = ["draft", "active", "archived"] as const;
@@ -14,7 +15,7 @@ export interface SiteTemplatePreviews {
   readonly mobile?: string;
 }
 
-export interface SiteTemplate {
+export interface SiteTemplate extends TemplateMetadata {
   readonly id: string;
   readonly templateKey: string;
   readonly version: number;
@@ -42,7 +43,7 @@ export interface SiteCategory {
   readonly updatedAt: Date;
 }
 
-export interface PublicSiteTemplate {
+export interface PublicSiteTemplate extends TemplateMetadata {
   readonly id: string;
   readonly templateKey: string;
   readonly version: number;
@@ -79,6 +80,7 @@ const requiredText = (value: string, field: string, maximum: number): void => {
 };
 
 export function validateSiteTemplate(template: SiteTemplate): void {
+  validateTemplateMetadata(template);
   if (!KEY_PATTERN.test(template.templateKey))
     throw new ApplicationError("VALIDATION_FAILED", "templateKey must be lowercase and URL-safe");
   if (!Number.isSafeInteger(template.version) || template.version < 1)
@@ -184,6 +186,7 @@ export function toPublicSiteTemplate(
       : {}),
   };
   return {
+    ...templateMetadata(template),
     id: template.id,
     templateKey: template.templateKey,
     version: template.version,

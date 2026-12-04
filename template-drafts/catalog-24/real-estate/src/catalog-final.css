@@ -1,0 +1,6 @@
+/* Readable control sizes and explicit focus survive template-specific styling. */
+label,button,header nav,.reserve,.header-cta,.footer-base,small{font-size:.875rem!important}input,textarea,select{font-size:1rem!important}p{font-size:1rem;line-height:1.65}.eyebrow,.kicker,.overline{font-size:.8rem!important}.catalog-demo{font-size:.875rem!important}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:5px}
+
+/* Readable text on each template surface. */
+.logo small{color:#775232}.eyebrow,.property-meta>span{color:#855334}.hero-overlay{background:#173a33ed;padding:30px;max-width:620px}.hero-overlay .eyebrow,.hero-overlay h1 i{color:#e1bd9c}.hero-overlay h1{color:#fff}.approach h2 i{color:#855334}.approach p{color:#3d4c44}.journal-grid article>p,.property-meta p,.property-meta small{color:#48594f}footer .logo small{color:#d1c2ac}
+.approach .eyebrow,.inquiry .eyebrow{color:#704328}

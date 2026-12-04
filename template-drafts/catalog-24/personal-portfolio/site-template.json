@@ -1,0 +1,53 @@
+{
+  "templateKey": "personal-portfolio",
+  "version": 2,
+  "name": "Monograph",
+  "description": "A refined personal portfolio template for designers, developers, creatives and independent professionals.",
+  "categoryKey": "portfolio",
+  "subcategory": {
+    "key": "editorial-portfolio",
+    "name": "Editorial portfolio"
+  },
+  "displayOrder": 50,
+  "tags": [
+    "portfolio",
+    "personal",
+    "designer",
+    "creative",
+    "case-studies",
+    "professional",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Libre Baskerville with Hanken Grotesk; self-hosted WOFF2 and OFL notices"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/work",
+      "label": "Work"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

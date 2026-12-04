@@ -86,6 +86,7 @@ import { SITES_UI_REGISTRY } from "../../sites/generation/sites-ui-registry.js";
 import { buildCapabilityAwareGenerationContext, editAssetContext } from "./capability-aware-generation-context.js";
 import { GENERATION_NAVIGATION_RULES } from "./reference-interaction-validator.js";
 import { templateDesignPrompt } from "../../templates/application/template-design-context.js";
+import { TEMPLATE_ASSET_LIMITS, TEMPLATE_ASSET_MANIFEST_FILE, parseTemplateAssetManifest, templateAssetEditContext } from "../../templates/domain/template-assets.js";
 import { validateTemplateReferenceBundle } from "../../templates/application/template-reference-generation-contract.js";
 import type { FailedCandidateEvidence } from "../../sites/generation/failed-candidate-evidence.js";
 import { recordGenerationTelemetry, referenceContextTelemetry, type GenerationDevelopmentTelemetry } from "../../sites/generation/generation-development-telemetry.js";
@@ -636,7 +637,6 @@ export class LocalCliAgentRuntime {
               "In JSX text, write < and > as &lt; and &gt; and { } as &#123; &#125;; copy such as \"go live in <5 minutes\" is a TypeScript syntax error. Keep every JSX tag, brace, and parenthesis balanced.",
             ].join(" ")
           : "",
-        functionalGuidance,
         operation === "GENERATE_SITE"
           ? [
               "Approved optional packages, installed only if you import them — use only what the request actually needs:",
@@ -660,6 +660,7 @@ export class LocalCliAgentRuntime {
         content: [
           stableLead,
           context.slice(discovered.stableChars),
+          functionalGuidance,
           operation === "EDIT_SITE" && discovered.editRequirementContext
             ? mandatoryEditRequirements(editRequirements, discovered.editRequirementContext) : "",
           editBehaviorText,
@@ -684,7 +685,7 @@ export class LocalCliAgentRuntime {
       let response = await gatewayProvider.createResponse({
         model: capabilities.models[0] ?? "unknown",
         systemInstructions: operation === "GENERATE_SITE" ? runtimePrompt.prompt.systemPrompt + "\n\n" + USABLE_GENERATION_GUIDANCE : runtimePrompt.prompt.systemPrompt,
-        promptCacheKey: `sites:${task.siteId}:${operation}`,
+        promptCacheKey: `sites:${task.ownerId ? `${task.ownerId}:` : ""}${task.siteId}:${operation}`,
         cachePrefixChars: stableLead.length + 2,
         messages: [primaryMessage],
         maxOutputTokens: requestedOutputAllowance,
@@ -718,7 +719,7 @@ export class LocalCliAgentRuntime {
           response = await gatewayProvider.createResponse({
             model: capabilities.models[0] ?? "unknown",
             systemInstructions: runtimePrompt.prompt.systemPrompt,
-            promptCacheKey: `sites:${task.siteId}:${operation}`,
+            promptCacheKey: `sites:${task.ownerId ? `${task.ownerId}:` : ""}${task.siteId}:${operation}`,
             cachePrefixChars: stableLead.length + 2,
             messages: [
               primaryMessage,
@@ -913,7 +914,7 @@ export class LocalCliAgentRuntime {
             const repairResponse = await gatewayProvider.createResponse({
               model: capabilities.models[0] ?? "unknown",
               systemInstructions: runtimePrompt.prompt.systemPrompt,
-              promptCacheKey: `sites:${task.siteId}:${operation}:requirement-repair`,
+              promptCacheKey: `sites:${task.ownerId ? `${task.ownerId}:` : ""}${task.siteId}:${operation}:requirement-repair`,
               messages: [{ role: "user", content: repairMessage }],
               maxOutputTokens: repairOutputAllowance,
               reasoningPolicy: stagePolicy.reasoningPolicy,
@@ -1407,6 +1408,13 @@ export class LocalCliAgentRuntime {
 
     const maxBytes = task.limits?.maxContextBytes ?? EDIT_CONTEXT_POLICY.defaultContextBytes;
     const entries = (await this.execution.listFiles(environmentId)).filter(entry => entry.type === "FILE");
+    let bundledAssetContext: string | undefined;
+    if (entries.some(entry => entry.path === TEMPLATE_ASSET_MANIFEST_FILE)) {
+      const json = await this.execution.readFile(environmentId, TEMPLATE_ASSET_MANIFEST_FILE);
+      if (Buffer.byteLength(json) > TEMPLATE_ASSET_LIMITS.manifestBytes)
+        throw new ApplicationError("TEMPLATE_ASSET_MANIFEST_INVALID", "Bundled asset metadata exceeds its size limit");
+      bundledAssetContext = templateAssetEditContext(parseTemplateAssetManifest(JSON.parse(json) as unknown), new Set(entries.map(entry => entry.path)));
+    }
     const rename = parseEditRequirements(task.userRequest).rename;
     const source: EditContextFile[] = [];
     for (const entry of entries) {
@@ -1432,13 +1440,14 @@ ${file.content}`
       : [...(file.ownerSignatures?.map(signature => `READ-ONLY ENCLOSING SIGNATURE (not a patch target): ${signature}`) ?? []), ...file.ranges.map(range => `--- ${file.path}
 EXACT PATCHABLE EXCERPT (complete code region ${range.start}-${range.end}; labels are not source; patch only the verbatim region, never rewrite this file):
 ${originals.get(file.path)!.slice(range.start, range.end)}`)].join("\n\n");
-    const stableFiles = cacheable ? core : [];
+    const stableFiles = cacheable ? [...core].sort((a, b) => a.path.localeCompare(b.path)) : [];
     const tailFiles = assembled.files.filter(file => !stableFiles.includes(file));
     const stable = [
       `Sites-managed and off-limits (not shown): ${profile.files.managed.filter(path => broad || path !== "index.html").join(", ")}`,
       `Editable project files: ${source.filter(file => !broad || file.path !== "index.html").map(file => file.path).sort().join(", ")}`,
       assembled.repositoryMap,
       ...[editAssetContext(assetManifest)].filter((text): text is string => Boolean(text)),
+      ...[bundledAssetContext].filter((text): text is string => Boolean(text)),
       broad && !patchRequired
         ? "Full source follows. Return complete contents only for editable files shown below that need functional changes; preserve their visual design."
         : "Patch only supplied source regions with exact anchors. New safe src modules may use mode create; connect them through supplied imports/routes. Never rewrite an existing file from partial context.",

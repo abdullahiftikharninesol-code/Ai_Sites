@@ -1,0 +1,57 @@
+{
+  "templateKey": "real-estate",
+  "version": 3,
+  "name": "Estate",
+  "description": "A premium real estate website template for agencies, brokers and property consultancies.",
+  "categoryKey": "real-estate",
+  "subcategory": {
+    "key": "property-sales",
+    "name": "Property sales"
+  },
+  "displayOrder": 130,
+  "tags": [
+    "real-estate",
+    "property",
+    "homes",
+    "brokerage",
+    "luxury",
+    "listings",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Outfit with Dm Sans; self-hosted WOFF2 and OFL notices"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/properties",
+      "label": "Properties"
+    },
+    {
+      "path": "/property",
+      "label": "Property"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

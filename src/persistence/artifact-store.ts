@@ -19,10 +19,14 @@ export interface ArtifactMetadata {
   readonly sha256?: string;
   readonly storageProvider?: string;
   readonly storageKey?: string;
+  readonly storageBucket?: string;
+  readonly generation?: string;
   readonly siteId?: string;
   readonly versionId?: string;
 }
 export interface ArtifactStore {
+  /** Optional durable receipt; never a public URL. */
+  getMetadata?(key: string): Promise<ArtifactMetadata | undefined>;
   put(
     key: string,
     data: Uint8Array,
@@ -31,4 +35,8 @@ export interface ArtifactStore {
   get(key: string): Promise<Uint8Array | undefined>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
+}
+export interface ProjectArtifactStore extends ArtifactStore {
+  deletePrefix(prefix: string): Promise<void>;
+  assertReady?(): Promise<void>;
 }

@@ -22,6 +22,8 @@ export interface DevJobRecord {
   updatedAt: string;
   projectId?: string;
   versionId?: string;
+  /** Durable sites_jobs identity used to reconcile live requests with saved history. */
+  historyJobId?: string;
   editOutcome?: "APPLIED" | "NO_CHANGES_REQUIRED";
   preview?: { sessionId: string; url: string };
   billingStatus?: SiteJobBillingStatus;
@@ -72,6 +74,7 @@ export class DevJobManager {
       subscriberQuota?: UserCreditQuotaPayload;
     }>,
     ownerId?: string,
+    operationId?: string,
   ): DevJobRecord {
     if (this.#mutationRunning)
       throw Object.assign(new Error("Another generation or edit is already running"), {
@@ -88,7 +91,7 @@ export class DevJobManager {
     }
     const now = new Date().toISOString();
     const job: DevJobRecord = {
-      id: randomUUID(),
+      id: operationId ?? randomUUID(),
       operation,
       status: "QUEUED",
       currentStage: "QUEUED",
@@ -111,6 +114,7 @@ export class DevJobManager {
     const unsubscribe = this.progress.subscribe((event: SiteProgressEvent) => {
       if (!workflowJobId) workflowJobId = event.jobId;
       if (event.jobId !== workflowJobId) return;
+      job.historyJobId = event.jobId;
       job.projectId = event.siteId;
       job.currentStage = event.state;
       job.updatedAt = event.timestamp.toISOString();

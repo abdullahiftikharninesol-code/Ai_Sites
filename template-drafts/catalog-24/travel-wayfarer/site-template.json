@@ -1,0 +1,88 @@
+{
+  "templateKey": "travel-wayfarer",
+  "version": 1,
+  "name": "Wayfarer",
+  "description": "An illustrated travel template for tour operators and slow-travel companies, with a route-map hero, journey stories and a reorderable itinerary planner.",
+  "categoryKey": "travel",
+  "subcategory": {
+    "key": "tours-journeys",
+    "name": "Tours & journeys"
+  },
+  "displayOrder": 210,
+  "tags": [
+    "travel",
+    "tours",
+    "journeys",
+    "itinerary",
+    "adventure",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "itinerary",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Fraunces with Albert Sans; self-hosted WOFF2",
+    "palette": [
+      "#f2e4ce",
+      "#3d342a",
+      "#ac432b"
+    ],
+    "hero": "full-bleed route map",
+    "navigation": "travel masthead",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "journey notes and route planning",
+      "The journeys",
+      "Build an itinerary",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/journeys",
+      "label": "The journeys"
+    },
+    {
+      "path": "/itinerary",
+      "label": "Build an itinerary"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

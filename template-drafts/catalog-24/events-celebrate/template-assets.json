@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/bodoni-moda-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/bodoni-moda@5.3.0; https://registry.npmjs.org/@fontsource-variable/bodoni-moda/-/bodoni-moda-5.3.0.tgz; SHA256 e50a00b8431381bd33c7676c50ffb98fc95f4a06c707ea44d04a423266e211cd",
+      "author": "Bodoni Moda project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/bodoni-moda-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/bodoni-moda-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/bodoni-moda@5.3.0; https://registry.npmjs.org/@fontsource-variable/bodoni-moda/-/bodoni-moda-5.3.0.tgz; SHA256 192ae876c21d9258d096a526dad5bddf37f0daa69cfe943cae5f6be5a52adda2",
+      "author": "Bodoni Moda project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/bodoni-moda-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/manrope-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/manrope@5.3.0; https://registry.npmjs.org/@fontsource-variable/manrope/-/manrope-5.3.0.tgz; SHA256 a30ddcd349703aff7464c34bef3fffdff405ee50c113440d7c8693c02d210972",
+      "author": "Manrope project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/manrope-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Celebrate; no external pixels, stock assets or generated photography; SHA256 cdbec5db01047d6a8c33b06bfd150c6ae9d4f9ebbdd1b1ec2bd66c6fc7261860",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Celebrate; no external pixels, stock assets or generated photography; SHA256 cdbec5db01047d6a8c33b06bfd150c6ae9d4f9ebbdd1b1ec2bd66c6fc7261860",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Celebrate; no external pixels, stock assets or generated photography; SHA256 cdbec5db01047d6a8c33b06bfd150c6ae9d4f9ebbdd1b1ec2bd66c6fc7261860",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Celebrate; no external pixels, stock assets or generated photography; SHA256 cdbec5db01047d6a8c33b06bfd150c6ae9d4f9ebbdd1b1ec2bd66c6fc7261860",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

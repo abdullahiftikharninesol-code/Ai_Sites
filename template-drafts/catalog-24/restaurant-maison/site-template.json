@@ -1,0 +1,107 @@
+{
+  "templateKey": "restaurant-maison",
+  "version": 1,
+  "name": "Maison",
+  "description": "A cinematic fine-dining template with a tasting-menu progression, wine pairings, private dining and a reservation-request flow.",
+  "categoryKey": "restaurant",
+  "subcategory": {
+    "key": "fine-dining",
+    "name": "Fine dining"
+  },
+  "displayOrder": 110,
+  "tags": [
+    "restaurant",
+    "fine-dining",
+    "tasting-menu",
+    "wine",
+    "private-dining",
+    "reservations",
+    "dark",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "tabs",
+      "mode": "demo"
+    },
+    {
+      "key": "accordion",
+      "mode": "demo"
+    },
+    {
+      "key": "gallery",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "multi-step",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Cormorant Garamond display with Hanken Grotesk text, self-hosted variable WOFF2",
+    "palette": [
+      "#0e0d0b noir",
+      "#efe9df linen",
+      "#c8a96a champagne",
+      "#5a1e1e wine",
+      "#2a2724 smoke"
+    ],
+    "hero": "Full-bleed dish image with centred wordmark and persistent reservation call to action",
+    "navigation": "Split navigation around a centred wordmark; transparent over imagery; full-screen menu and fixed reserve bar on mobile",
+    "imagery": "Original self-hosted editorial SVG illustrations; fictional people and premises; no photographic claims",
+    "sections": [
+      "Hero",
+      "Philosophy",
+      "Tasting progression",
+      "Chef",
+      "Wine pairing",
+      "Private dining",
+      "Gallery",
+      "Press",
+      "Visit"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/menus",
+      "label": "Menus"
+    },
+    {
+      "path": "/story",
+      "label": "Story"
+    },
+    {
+      "path": "/private-dining",
+      "label": "Private Dining"
+    },
+    {
+      "path": "/reservations",
+      "label": "Reservations"
+    },
+    {
+      "path": "/visit",
+      "label": "Visit"
+    }
+  ]
+}

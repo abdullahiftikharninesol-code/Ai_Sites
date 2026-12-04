@@ -167,10 +167,10 @@ async function harness(): Promise<Harness> {
     });
   for (const templateKey of APPROVED_TEMPLATE_KEYS) {
     const manifest = await loadTemplateManifest(resolve(templatesRoot, templateKey));
-    templates.values.set(`${templateKey}:1`, {
+    templates.values.set(`${templateKey}:${manifest.version}`, {
       id: `template:${templateKey}`,
       templateKey,
-      version: 1,
+      version: manifest.version,
       name: manifest.name,
       description: manifest.description,
       categoryId: `category:${manifest.categoryKey}`,
@@ -208,14 +208,14 @@ async function sourceBytes(templateKey: string): Promise<Uint8Array> {
 describe("Phase 4B approved template publication", () => {
   it("uploads source artifacts with create-only writes", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.storage.writes.filter((path) => path.endsWith("template.zip"))).toHaveLength(8);
     expect(h.storage.overwriteAttempts).toBe(0);
   });
 
   it("uploads preview artifacts with create-only writes", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.storage.writes.filter((path) => path.endsWith(".webp"))).toHaveLength(24);
   });
 
@@ -223,14 +223,14 @@ describe("Phase 4B approved template publication", () => {
     const h = await harness();
     const object = templateObjectPaths("modern-saas", 1).source;
     h.storage.objects.set(object, await sourceBytes("modern-saas"));
-    const result = await h.publisher.publishAll(templatesRoot);
+    const result = await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(result.templates[0]?.source).toBe("MATCHED");
   });
 
   it("rejects a conflicting existing source", async () => {
     const h = await harness();
     h.storage.objects.set(templateObjectPaths("modern-saas", 1).source, new Uint8Array([1]));
-    await expect(h.publisher.publishAll(templatesRoot)).rejects.toMatchObject({
+    await expect(h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS)).rejects.toMatchObject({
       code: "GCS_ARTIFACT_CONFLICT",
     });
   });
@@ -241,7 +241,7 @@ describe("Phase 4B approved template publication", () => {
       templateObjectPaths("modern-saas", 1).previews.desktop,
       previewBytes.desktop,
     );
-    const result = await h.publisher.publishAll(templatesRoot);
+    const result = await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(result.templates[0]?.desktop).toBe("MATCHED");
   });
 
@@ -251,7 +251,7 @@ describe("Phase 4B approved template publication", () => {
       templateObjectPaths("modern-saas", 1).previews.desktop,
       new Uint8Array([9]),
     );
-    await expect(h.publisher.publishAll(templatesRoot)).rejects.toMatchObject({
+    await expect(h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS)).rejects.toMatchObject({
       code: "GCS_ARTIFACT_CONFLICT",
     });
   });
@@ -259,7 +259,7 @@ describe("Phase 4B approved template publication", () => {
   it("leaves the template draft after a partial upload", async () => {
     const h = await harness();
     h.storage.failObject = templateObjectPaths("modern-saas", 1).previews.desktop;
-    await expect(h.publisher.publishAll(templatesRoot)).rejects.toMatchObject({
+    await expect(h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS)).rejects.toMatchObject({
       code: "GCS_UPLOAD_FAILED",
     });
     expect(h.templates.values.get("modern-saas:1")?.status).toBe("draft");
@@ -277,12 +277,12 @@ describe("Phase 4B approved template publication", () => {
       ).toBe(true);
       h.templates.beforeActivation = undefined;
     };
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
   });
 
   it("stores sourceObject", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.templates.values.get("modern-saas:1")?.sourceObject).toBe(
       templateObjectPaths("modern-saas", 1).source,
     );
@@ -290,13 +290,13 @@ describe("Phase 4B approved template publication", () => {
 
   it("stores sourceSha256", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.templates.values.get("modern-saas:1")?.sourceSha256).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it("stores all preview object paths", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.templates.values.get("modern-saas:1")?.previews).toEqual(
       templateObjectPaths("modern-saas", 1).previews,
     );
@@ -304,7 +304,7 @@ describe("Phase 4B approved template publication", () => {
 
   it("changes all records to active", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect([...h.templates.values.values()].every((template) => template.status === "active")).toBe(
       true,
     );
@@ -312,14 +312,14 @@ describe("Phase 4B approved template publication", () => {
 
   it("does not create duplicate Mongo records", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.templates.values).toHaveLength(8);
     expect(h.templates.creations).toBe(0);
   });
 
   it("hides source metadata from public serialization", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     const value = toPublicSiteTemplate(
       h.templates.values.get("modern-saas:1")!,
       "bucket-chatbot-ni",
@@ -330,7 +330,7 @@ describe("Phase 4B approved template publication", () => {
 
   it("resolves public preview URLs from bucket and object paths", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     const value = toPublicSiteTemplate(
       h.templates.values.get("modern-saas:1")!,
       "bucket-chatbot-ni",
@@ -342,8 +342,19 @@ describe("Phase 4B approved template publication", () => {
 
   it("invalidates the catalog cache once per batch", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.cache.invalidations).toBe(1);
+  });
+
+  it("invalidates after partial publication when a later template fails", async () => {
+    const h = await harness();
+    const { version } = await loadTemplateManifest(resolve(templatesRoot, "creative-agency"));
+    h.storage.failObject = templateObjectPaths("creative-agency", version).source;
+    await expect(h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS)).rejects.toMatchObject({ code: "GCS_UPLOAD_FAILED" });
+    expect((await h.templates.findTemplateVersion("modern-saas", 1))?.status).toBe("active");
+    expect((await h.templates.findTemplateVersion("creative-agency", version))?.status).toBe("draft");
+    expect(h.cache.invalidations).toBe(1);
+    expect(h.storage.deletes).toEqual([]);
   });
 
   it("contains no billing or quota mutation path", async () => {
@@ -356,9 +367,9 @@ describe("Phase 4B approved template publication", () => {
 
   it("is idempotent on a second run", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     const activations = h.templates.activations;
-    const result = await h.publisher.publishAll(templatesRoot);
+    const result = await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(result.uploadsCreated).toBe(0);
     expect(result.matchingExistingObjects).toBe(32);
     expect(h.templates.activations).toBe(activations);
@@ -367,14 +378,14 @@ describe("Phase 4B approved template publication", () => {
   it("never attempts delete-based rollback", async () => {
     const h = await harness();
     h.storage.failObject = templateObjectPaths("modern-saas", 1).previews.desktop;
-    await expect(h.publisher.publishAll(templatesRoot)).rejects.toBeTruthy();
+    await expect(h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS)).rejects.toBeTruthy();
     expect(h.storage.deletes).toEqual([]);
   });
 
   it("never attempts to overwrite matching artifacts", async () => {
     const h = await harness();
-    await h.publisher.publishAll(templatesRoot);
-    await h.publisher.publishAll(templatesRoot);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
+    await h.publisher.publishAll(templatesRoot, APPROVED_TEMPLATE_KEYS);
     expect(h.storage.overwriteAttempts).toBe(0);
   });
 });

@@ -1,0 +1,88 @@
+{
+  "templateKey": "saas-vector",
+  "version": 1,
+  "name": "Vector",
+  "description": "An illustrated multi-page SaaS template for workflow and automation products, with a node-graph hero, a workflow library and an interactive workflow builder.",
+  "categoryKey": "saas",
+  "subcategory": {
+    "key": "workflow-automation",
+    "name": "Workflow automation"
+  },
+  "displayOrder": 20,
+  "tags": [
+    "saas",
+    "workflow",
+    "automation",
+    "software",
+    "builder",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "builder",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Ibm Plex Mono with Ibm Plex Sans; self-hosted WOFF2",
+    "palette": [
+      "#101c20",
+      "#edf5e9",
+      "#c0ef77"
+    ],
+    "hero": "centered node graph",
+    "navigation": "persistent navigation rail",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "product sequence",
+      "Workflows",
+      "Build a workflow",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/workflows",
+      "label": "Workflows"
+    },
+    {
+      "path": "/builder",
+      "label": "Build a workflow"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

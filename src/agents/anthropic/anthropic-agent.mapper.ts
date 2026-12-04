@@ -33,6 +33,7 @@ export interface AnthropicMessageLike {
     readonly input_tokens?: number;
     readonly output_tokens?: number;
     readonly cache_read_input_tokens?: number;
+    readonly cache_creation_input_tokens?: number;
   };
 }
 export interface AnthropicMessagesClient {
@@ -119,13 +120,19 @@ export function normalizeAnthropicResponse(
     }
   }
   const cached = response.usage?.cache_read_input_tokens;
+  const written = response.usage?.cache_creation_input_tokens;
+  const ordinary = response.usage?.input_tokens ?? 0;
+  for (const count of [ordinary, cached, written, response.usage?.output_tokens]) if (count !== undefined && (!Number.isFinite(count) || count < 0))
+    throw new ApplicationError("BILLING_USAGE_UNAVAILABLE", "Anthropic returned invalid token categories");
   return {
     id: response.id,
     model: response.model,
     message: { role: "assistant", content: text.join("\n") },
     toolCalls: calls,
     usage: {
-      inputTokens: response.usage?.input_tokens ?? 0,
+      inputTokens: ordinary + (cached ?? 0) + (written ?? 0),
+      uncachedInputTokens: ordinary,
+      ...(written !== undefined ? { cacheWriteInputTokens: written } : {}),
       outputTokens: response.usage?.output_tokens ?? 0,
       ...(cached !== undefined ? { cachedInputTokens: cached } : {}),
     },

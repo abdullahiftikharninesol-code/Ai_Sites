@@ -1,0 +1,92 @@
+{
+  "templateKey": "events-summit",
+  "version": 1,
+  "name": "Summit",
+  "description": "A bold conference and summit template with a program timeline, a saveable personal agenda and a ticket selection preview.",
+  "categoryKey": "events",
+  "subcategory": {
+    "key": "conference",
+    "name": "Conference"
+  },
+  "displayOrder": 230,
+  "tags": [
+    "events",
+    "conference",
+    "summit",
+    "agenda",
+    "tickets",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "agenda",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Oswald with Space Grotesk; self-hosted WOFF2",
+    "palette": [
+      "#181328",
+      "#f7f5fd",
+      "#c3f36c"
+    ],
+    "hero": "oversized type and orbital art",
+    "navigation": "ticket-oriented header",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "program and speaker perspectives",
+      "The program",
+      "Your agenda",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/program",
+      "label": "The program"
+    },
+    {
+      "path": "/agenda",
+      "label": "Your agenda"
+    },
+    {
+      "path": "/tickets",
+      "label": "Sample tickets"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

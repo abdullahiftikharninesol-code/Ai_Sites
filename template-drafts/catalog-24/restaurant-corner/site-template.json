@@ -1,0 +1,58 @@
+{
+  "templateKey": "restaurant-corner",
+  "version": 1,
+  "name": "Corner",
+  "description": "A warm neighborhood restaurant template with a dining poster hero, switchable meal menus, an origin story and a local reservation request form.",
+  "categoryKey": "restaurant",
+  "subcategory": {
+    "key": "neighborhood-restaurant",
+    "name": "Neighborhood restaurant"
+  },
+  "displayOrder": 120,
+  "tags": [
+    "restaurant",
+    "hospitality",
+    "dining",
+    "menu",
+    "reservations",
+    "local",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Fraunces with Hanken Grotesk; self-hosted WOFF2 and OFL notices",
+    "hero": "Centred seasonal dining poster above an asymmetric hearth illustration and story panel"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/menu",
+      "label": "Menu"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/reservations",
+      "label": "Reservations"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

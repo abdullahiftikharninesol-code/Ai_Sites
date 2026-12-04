@@ -150,7 +150,11 @@ export function hostHeaderHostname(value: string | undefined): string {
   return normalizeHostname(match[1]);
 }
 const mime = (path: string) =>
-  path.endsWith(".html")
+  path.endsWith(".woff2")
+    ? "font/woff2"
+    : path.endsWith(".woff")
+      ? "font/woff"
+      : path.endsWith(".html")
     ? "text/html; charset=utf-8"
     : path.endsWith(".js")
       ? "text/javascript; charset=utf-8"

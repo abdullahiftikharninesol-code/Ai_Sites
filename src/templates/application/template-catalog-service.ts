@@ -7,7 +7,7 @@ import {
   type PublicSiteTemplate,
 } from "../domain/site-template.js";
 import type { TemplateCatalogQuery } from "../http/template-catalog-query.js";
-import type { SiteCategoryRepository, SiteTemplateRepository } from "../repositories.js";
+import type { SiteCategoryRepository, SiteTemplateRepository, TemplateSubcategoryFacet } from "../repositories.js";
 
 export interface TemplateCatalogResponse {
   readonly data: readonly PublicSiteTemplate[];
@@ -17,7 +17,14 @@ export interface TemplateCatalogResponse {
     readonly total: number;
     readonly totalPages: number;
   };
+  /** Additive: present when the repository reports facets. */
+  readonly facets?: {
+    readonly subcategories: readonly TemplateSubcategoryFacet[];
+  };
 }
+
+/** Bump whenever the cached response shape or catalog semantics change. */
+const CATALOG_CACHE_SCHEMA = 3;
 
 export class TemplateCatalogService {
   constructor(
@@ -31,7 +38,7 @@ export class TemplateCatalogService {
     const cacheGeneration = await this.cache.generation();
     const cached = await this.cache.read<TemplateCatalogResponse>(
       "catalog",
-      query,
+      { catalogSchema: CATALOG_CACHE_SCHEMA, ...query },
       cacheGeneration,
     );
     if (cached) return cached;
@@ -44,6 +51,7 @@ export class TemplateCatalogService {
     const page = await this.templates.listActiveTemplates({
       ...(categoryId ? { categoryId } : {}),
       ...(query.search ? { search: query.search } : {}),
+      ...(query.subcategory ? { subcategory: query.subcategory } : {}),
       tags: query.tags,
       page: query.page,
       limit: query.limit,
@@ -56,8 +64,9 @@ export class TemplateCatalogService {
         total: page.total,
         totalPages: Math.ceil(page.total / query.limit),
       },
+      ...(page.subcategories ? { facets: { subcategories: page.subcategories.map(facet => ({ ...facet })) } } : {}),
     };
-    await this.cache.write("catalog", query, response, cacheGeneration);
+    await this.cache.write("catalog", { catalogSchema: CATALOG_CACHE_SCHEMA, ...query }, response, cacheGeneration);
     return response;
   }
 

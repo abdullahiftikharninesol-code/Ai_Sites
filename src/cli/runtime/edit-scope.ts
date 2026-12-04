@@ -75,7 +75,10 @@ export function analyzeEditScope(instruction: string, rename?: { readonly oldLit
   for (const clause of active) {
     const copies = [...clause.matchAll(/\b(?:change|update|rewrite|rename|set)\s+(?:the\s+)?([\w -]{1,80}?(?:heading|headline|title|description|paragraph|copy))\s+to\s+["“]([^"”]+)["”]/gi)];
     for (const copy of copies) copyTargets.push({ target: copy[1]!.toLowerCase(), value: copy[2]!, kind: /heading|headline|title/i.test(copy[1]!) ? "heading" : "description" });
-    const color = /\b(?:accent|colou?r|palette|theme|styling)\b/i.test(unquoted(clause)) ? clause.match(/#[\da-f]{6}\b/gi) ?? [] : [];
+    // A "from <old> to <new>" color transition requires the destination;
+    // requiring the old color too incorrectly rejects a complete replacement.
+    const colorTargets = clause.replace(/\bfrom\s+#[\da-f]{6}\s+to\s+(?=#[\da-f]{6}\b)/gi, "");
+    const color = /\b(?:accent|colou?r|palette|theme|styling)\b/i.test(unquoted(clause)) ? colorTargets.match(/#[\da-f]{6}\b/gi) ?? [] : [];
     colors.push(...color);
     const brand = rename && clause.includes(rename.oldLiteral) && clause.includes(rename.newLiteral);
     const actions = [...unquoted(clause).matchAll(/\b(?:rename|replace|change|update|rewrite|set|add|remove|implement|make|adjust)\b/gi)].length;

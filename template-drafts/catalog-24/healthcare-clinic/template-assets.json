@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/dm-sans-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/dm-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.0.tgz; sha256 f1a235db5bcb8730707844188d35201ecdf63e56c5dcce97bab24a9c7066091d",
+      "author": "Dm Sans project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/dm-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-sans-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/dm-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.0.tgz; sha256 9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543",
+      "author": "Dm Sans project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/dm-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-400-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible@5.3.0; https://registry.npmjs.org/@fontsource/atkinson-hyperlegible/-/atkinson-hyperlegible-5.3.0.tgz; sha256 bc8825fd435d4aa8e31449937826d583a7daaae15a83832c91b38375131ebf08",
+      "author": "Atkinson Hyperlegible project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-400-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible@5.3.0; https://registry.npmjs.org/@fontsource/atkinson-hyperlegible/-/atkinson-hyperlegible-5.3.0.tgz; sha256 d64ba838ef5472bba248620ec4fd8b5aa7cf0db2908e0bb230600caf279ba7bc",
+      "author": "Atkinson Hyperlegible project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-700-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible@5.3.0; https://registry.npmjs.org/@fontsource/atkinson-hyperlegible/-/atkinson-hyperlegible-5.3.0.tgz; sha256 73e0c9e1e284128dda599558f7c15bd5f3c056442c31dfae950528a16b3835cf",
+      "author": "Atkinson Hyperlegible project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-700-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible@5.3.0; https://registry.npmjs.org/@fontsource/atkinson-hyperlegible/-/atkinson-hyperlegible-5.3.0.tgz; sha256 140e2bd25a7315c8a062508391426b0d8c3297400c947b8d847be28f73a199f0",
+      "author": "Atkinson Hyperlegible project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    }
+  ]
+}

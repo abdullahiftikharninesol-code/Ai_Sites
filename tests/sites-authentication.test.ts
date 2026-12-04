@@ -21,11 +21,11 @@ import {
   type PlaygroundConfig,
 } from "../src/dev-server/playground-service.js";
 import { MongoConnectionManager } from "../src/persistence/mongodb/mongo-connection.js";
-import { InMemorySiteProjectRepository } from "../src/persistence/in-memory-repositories.js";
+import { InMemorySiteJobRepository, InMemorySiteProjectRepository } from "../src/persistence/in-memory-repositories.js";
 import { SiteQueries } from "../src/sites/application/site-queries.js";
 import { PLACEHOLDER_PNG } from "../src/sites/assets/media-store.js";
-import type { SiteProject } from "../src/sites/domain/entities.js";
-import type { SiteId, UserId, VersionId } from "../src/shared/types.js";
+import type { SiteJob, SiteProject } from "../src/sites/domain/entities.js";
+import type { JobId, SiteId, UserId, VersionId } from "../src/shared/types.js";
 import {
   FakeIdentityRepository,
   TEST_JWT_KEY,
@@ -431,6 +431,8 @@ async function harness() {
   product.projects = projects;
   product.versions = versionRepository;
   product.queries = new SiteQueries(projects, versionRepository as never);
+  // In memory like projects/versions (the site detail also reads the owner's prompt history).
+  product.jobs = new InMemorySiteJobRepository();
   const deleteSite = vi.fn(async () => undefined);
   product.deleteSite = deleteSite;
 
@@ -1262,5 +1264,87 @@ describe("owner override attacks", () => {
     }
     expect((await h.projects.listByOwner(h.userB.id)).items).toEqual([]);
     expect((await h.projects.listByOwner("local-playground-user")).items).toEqual([]);
+  });
+});
+
+describe("editor prompt history (GET /api/dev/sites/:siteId)", () => {
+  const job = (siteId: SiteId, userId: string, operation: SiteJob["operation"], minute: number, extra: Partial<SiteJob> = {}): SiteJob => ({
+    id: randomUUID() as JobId, siteId, userId: userId as UserId, operation, status: "SUCCEEDED", stage: "DONE", provider: "mock",
+    billingStatus: "NOT_CHARGED", logicalCalls: 0, physicalRequests: 0, retries: 0, modelOutputReceived: true, websiteGenerated: true,
+    createdAt: new Date(Date.UTC(2026, 10, 25, 10, minute)), updatedAt: new Date(Date.UTC(2026, 10, 25, 10, minute)), ...extra,
+  });
+  const withJobs = async () => {
+    const h = await harness();
+    return { ...h, jobs: h.service.product.jobs };
+  };
+  const historyOf = async (h: Awaited<ReturnType<typeof withJobs>>, siteId: SiteId, as: { id: string }) =>
+    (await h.request(`/api/dev/sites/${siteId}`, { as })).body as { history?: { operation: string; status: string; prompt: string; attachmentCount?: number }[]; historyIncomplete?: boolean };
+
+  it("returns the original prompt first, then every edit in order, with failures, exact text and attachment counts", async () => {
+    const h = await withJobs();
+    const site = await h.site(h.userA.id, "WanderNorth");
+    const other = await h.site(h.userA.id, "Other site");
+    // Saved out of order: the server orders by creation time.
+    await h.jobs.save(job(site.id, h.userA.id, "EDIT", 3, { prompt: "Make the **hero** bigger\nand add a CTA", attachmentCount: 2 }));
+    await h.jobs.save(job(site.id, h.userA.id, "GENERATE", 1, { prompt: "Build a travel site for WanderNorth" }));
+    await h.jobs.save(job(site.id, h.userA.id, "EDIT", 2, { prompt: "Use a darker palette", status: "FAILED" }));
+    await h.jobs.save(job(other.id, h.userA.id, "GENERATE", 0, { prompt: "Another site's brief" }));
+    const body = await historyOf(h, site.id, h.userA);
+    expect(body.history?.map(({ operation, status, prompt }) => [operation, status, prompt])).toEqual([
+      ["GENERATE", "SUCCEEDED", "Build a travel site for WanderNorth"],
+      ["EDIT", "FAILED", "Use a darker palette"],
+      ["EDIT", "SUCCEEDED", "Make the **hero** bigger\nand add a CTA"],
+    ]);
+    expect(body.history?.[2]?.attachmentCount).toBe(2);
+    expect(body.historyIncomplete).toBe(false);
+    expect(JSON.stringify(body)).not.toContain("Another site's brief");
+  });
+
+  it("is isolated per owner: another user gets 404 and never sees the prompts", async () => {
+    const h = await withJobs();
+    const site = await h.site(h.userA.id, "Private");
+    await h.jobs.save(job(site.id, h.userA.id, "GENERATE", 1, { prompt: "Owner A's private brief" }));
+    const response = await h.request(`/api/dev/sites/${site.id}`, { as: h.userB });
+    expect(response.status).toBe(404);
+    expect(response.text).not.toContain("Owner A's private brief");
+    // A job of another owner on this site is never returned to the site's owner either.
+    await h.jobs.save(job(site.id, h.userB.id, "EDIT", 2, { prompt: "Foreign prompt" }));
+    expect((await historyOf(h, site.id, h.userA)).history?.map((entry) => entry.prompt)).toEqual(["Owner A's private brief"]);
+  });
+
+  it("older sites use the project's stored original/latest prompt once, and report gaps instead of inventing them", async () => {
+    const h = await withJobs();
+    const project = await h.site(h.userA.id, "Legacy");
+    await h.projects.save({ ...project, originalPrompt: "Legacy brief", lastEditPrompt: "Latest legacy edit" });
+    await h.jobs.save(job(project.id, h.userA.id, "GENERATE", 1));
+    await h.jobs.save(job(project.id, h.userA.id, "EDIT", 2));
+    await h.jobs.save(job(project.id, h.userA.id, "EDIT", 3));
+    const legacy = await historyOf(h, project.id, h.userA);
+    expect(legacy.history?.map(({ operation, prompt }) => [operation, prompt])).toEqual([["GENERATE", "Legacy brief"], ["EDIT", "Latest legacy edit"]]);
+    expect(legacy.historyIncomplete).toBe(true);
+    // A recorded edit afterwards: the project's lastEditPrompt is not shown again (no duplicates).
+    await h.jobs.save(job(project.id, h.userA.id, "EDIT", 4, { prompt: "Latest legacy edit" }));
+    const mixed = await historyOf(h, project.id, h.userA);
+    expect(mixed.history?.map(({ prompt }) => prompt)).toEqual(["Legacy brief", "Latest legacy edit"]);
+  });
+
+  it("a template site with no prompts has an empty, complete history", async () => {
+    const h = await withJobs();
+    const site = await h.site(h.userA.id, "From template");
+    expect(await historyOf(h, site.id, h.userA)).toMatchObject({ history: [], historyIncomplete: false });
+  });
+
+  it("retains a recoverable legacy success before a newly recorded failed edit", async () => {
+    const h = await withJobs();
+    const project = await h.site(h.userA.id, "Legacy");
+    await h.projects.save({ ...project, originalPrompt: "Legacy brief", lastEditPrompt: "Legacy successful edit" });
+    await h.jobs.save(job(project.id, h.userA.id, "GENERATE", 1));
+    await h.jobs.save(job(project.id, h.userA.id, "EDIT", 2));
+    await h.jobs.save(job(project.id, h.userA.id, "EDIT", 3, { prompt: "New failed edit", status: "FAILED" }));
+    const body = await historyOf(h, project.id, h.userA);
+    expect(body.history?.map(({ prompt, status }) => [prompt, status])).toEqual([
+      ["Legacy brief", "SUCCEEDED"], ["Legacy successful edit", "SUCCEEDED"], ["New failed edit", "FAILED"],
+    ]);
+    expect(body.historyIncomplete).toBe(false);
   });
 });

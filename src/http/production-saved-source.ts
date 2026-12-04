@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { createHash } from "node:crypto";
 import type { Connection } from "mongoose";
 import type { MongoSiteProjectRecord } from "../persistence/mongodb/mongo-models.js";
 import { SiteSourceSnapshotService, type SiteSourceSnapshot, type SiteSourceManifestFile } from "../sites/generation/source-snapshot.js";
@@ -6,13 +7,13 @@ import { validSiteId } from "./production-website-reads.js";
 import type { ProductionRoute } from "./production-http-routes.js";
 import { SAVED_SOURCE_LIMITS as LIMIT, sourceTooLarge, sourceUnavailable, type SavedSourceArtifactReader } from "./saved-source-artifact-reader.js";
 
-export type SavedSourceBinding = Pick<MongoSiteProjectRecord, "_id" | "ownerId" | "versionNumber" | "sourceArtifactRef">;
+export type SavedSourceBinding = Pick<MongoSiteProjectRecord, "_id" | "ownerId" | "versionNumber" | "sourceArtifactRef" | "sourceStorage">;
 export interface SavedSourceRepository { getOwnedById(siteId: string, ownerId: string): Promise<SavedSourceBinding | undefined> }
 export function mongoSavedSourceRepository(connection: Pick<Connection, "db">): SavedSourceRepository {
   return { async getOwnedById(siteId, ownerId) {
     if (!connection.db) throw sourceUnavailable();
     return await connection.db.collection<MongoSiteProjectRecord>("sites_projects").findOne({ _id: siteId, ownerId },
-      { projection: { _id: 1, ownerId: 1, versionNumber: 1, sourceArtifactRef: 1 }, maxTimeMS: 5_000 }) ?? undefined;
+      { projection: { _id: 1, ownerId: 1, versionNumber: 1, sourceArtifactRef: 1, "sourceStorage.sha256": 1 }, maxTimeMS: 5_000 }) ?? undefined;
   } };
 }
 const fail = (code: string) => Object.assign(new Error("Saved source request failed"), { code });
@@ -77,16 +78,18 @@ export function productionSavedSourceRoute(repository: SavedSourceRepository, ar
         if (!(parts[0] === "sites" && parts[1] === siteId &&
           ((parts.length === 4 && parts[2] === "current" && parts[3] === "source.json") ||
             (parts.length === 6 && parts[2] === "versions" && validSiteId(parts[3]!) && parts[4] === "source" && parts[5] === "source.json")))) throw sourceUnavailable();
-        return ref;
+        return { ref, sha256: row.sourceStorage?.sha256 };
       };
-      const ref = await binding(), requested = url.searchParams.getAll("path");
+      const before = await binding(), ref = before.ref, requested = url.searchParams.getAll("path");
       if (requested.length > 1 || (requested.length === 1 && !normalizedPath(requested[0]!))) throw fail("INVALID_REQUEST");
       const path = requested[0];
       if (path !== undefined && !allowedPath(path)) throw fail("SOURCE_FILE_NOT_FOUND");
       const bytes = await artifacts.read(ref);
       if (!bytes) throw fail("SOURCE_NOT_FOUND");
+      if (before.sha256 && createHash("sha256").update(bytes).digest("hex") !== before.sha256) throw sourceUnavailable();
       const snapshot = await verifiedSnapshot(bytes, ref);
-      if (await binding() !== ref) throw fail("VERSION_NOT_FOUND");
+      const after = await binding();
+      if (after.ref !== ref || after.sha256 !== before.sha256) throw fail("VERSION_NOT_FOUND");
       const files = snapshot.manifest.files.filter(file => allowedPath(file.path));
       const file = path === undefined ? undefined : files.find(file => file.path === path);
       if (path !== undefined && !file) throw fail("SOURCE_FILE_NOT_FOUND");

@@ -1,0 +1,88 @@
+{
+  "templateKey": "education-ivy-school",
+  "version": 1,
+  "name": "Ivy School",
+  "description": "A collegiate template for primary and secondary schools, with a campus panorama, a school-life overview and a multi-step admissions inquiry.",
+  "categoryKey": "education",
+  "subcategory": {
+    "key": "school",
+    "name": "School"
+  },
+  "displayOrder": 200,
+  "tags": [
+    "education",
+    "school",
+    "admissions",
+    "campus",
+    "students",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "admissions",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Libre Baskerville with Albert Sans; self-hosted WOFF2",
+    "palette": [
+      "#fff9ef",
+      "#42202b",
+      "#8b2642"
+    ],
+    "hero": "campus panorama and editorial heading",
+    "navigation": "crest-centered masthead",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "family information and admissions",
+      "School life",
+      "Explore admissions",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/school-life",
+      "label": "School life"
+    },
+    {
+      "path": "/admissions",
+      "label": "Explore admissions"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

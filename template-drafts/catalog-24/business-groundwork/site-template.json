@@ -1,0 +1,88 @@
+{
+  "templateKey": "business-groundwork",
+  "version": 1,
+  "name": "Groundwork",
+  "description": "A practical multi-page template for project-delivery and built-environment practices, with a blueprint hero, a capabilities overview and an interactive scope estimator.",
+  "categoryKey": "business",
+  "subcategory": {
+    "key": "project-delivery",
+    "name": "Project delivery"
+  },
+  "displayOrder": 80,
+  "tags": [
+    "business",
+    "project-delivery",
+    "planning",
+    "professional-services",
+    "estimator",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "estimate",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Ibm Plex Sans with Ibm Plex Mono; self-hosted WOFF2",
+    "palette": [
+      "#eeeee4",
+      "#202a25",
+      "#e5dd44"
+    ],
+    "hero": "architectural blueprint hero",
+    "navigation": "utility masthead",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "scope and method",
+      "Capabilities",
+      "Scope a project",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/capabilities",
+      "label": "Capabilities"
+    },
+    {
+      "path": "/estimate",
+      "label": "Scope a project"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

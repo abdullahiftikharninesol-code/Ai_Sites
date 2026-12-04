@@ -13,6 +13,7 @@ import {
 } from "./browser-qa-domain.js";
 import type { BrowserQACheckDefinition } from "./browser-qa-check-registry.js";
 import { classifyBrowserQAFailure } from "./browser-qa-failure.js";
+import { BrowserQAProbePages } from "./probe-pages.js";
 
 export interface BrowserQAPreviewTarget {
   readonly baseUrl: string;
@@ -312,7 +313,7 @@ export class BrowserQARunner {
       failureKind: input.runBudget ? "RUN_DEADLINE_EXCEEDED" : "ROUTE_DEADLINE_EXCEEDED", route: input.route, viewport: input.viewport,
       message: input.runBudget ? "Browser QA total run timeout exceeded; remaining work was not validated" : "Browser QA route deadline exceeded; this route was not completely validated",
     })] });
-    let openingProbe = false;
+    const probePages = new BrowserQAProbePages();
     try {
       await context.route("**/*", async (route) => {
         const request = route.request();
@@ -326,9 +327,12 @@ export class BrowserQARunner {
       page = await untilDeadline(context.newPage());
       this.#metrics.pagesOpened++;
       context.on("page", (popup) => {
-        if (popup === page || openingProbe) return;
-        events.popups.push(Object.freeze({ type: "network", url: popup.url() || "about:blank", failureText: "Unexpected popup blocked" }));
-        void popup.close().catch(() => undefined);
+        if (popup === page) return;
+        void probePages.owns(popup).then(owned => {
+          if (owned) return;
+          events.popups.push(Object.freeze({ type: "network", url: popup.url() || "about:blank", failureText: "Unexpected popup blocked" }));
+          void popup.close().catch(() => undefined);
+        });
       });
       const observe = (observed: Page) => {
       observed.on("pageerror", (error) => events.pageErrors.push(error.message.slice(0, 2_000)));
@@ -427,8 +431,7 @@ export class BrowserQARunner {
           // form/filter state from other probes. A separate page also lets us
           // abort a timed-out check without its pending clicks affecting the next.
           if (check.definition.category === "INTERACTION" || check.definition.category === "FORM") {
-            openingProbe = true;
-            try { probe = await untilDeadline(context.newPage()); this.#metrics.pagesOpened++; } finally { openingProbe = false; }
+            probe = await untilDeadline(probePages.open(() => context.newPage())); this.#metrics.pagesOpened++;
             observe(probe);
             await untilDeadline(probe.emulateMedia({ reducedMotion: input.policy.reducedMotion ? "reduce" : "no-preference" }));
             const response = await probe.goto(destination.toString(), { waitUntil: "load", timeout: input.policy.navigationTimeoutMs });

@@ -8,11 +8,13 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "template:catalog:local": "node scripts/start-local-template-catalog.mjs",
     "test:complex-release": "node scripts/run-complex-generation-release.mjs",
     "test:functional-production": "node scripts/run-functional-reliability-tests.mjs",
     "test:accordion-reliability": "vitest run --maxWorkers=1 --testTimeout=300000 tests/accordion-reliability.test.ts tests/route-aware-functional-contract.test.ts tests/route-aware-behavior.test.ts tests/route-aware-generation-pipeline.test.ts",
     "test:route-aware-generation": "vitest run --maxWorkers=1 --testTimeout=300000 tests/accordion-reliability.test.ts tests/route-aware-functional-contract.test.ts tests/route-aware-behavior.test.ts tests/route-aware-generation-pipeline.test.ts tests/functional-generation-reliability.test.ts tests/functional-qa-reliability.test.ts tests/targeted-edit-ambiguity.test.ts tests/targeted-edit-scope.test.ts tests/build-repair-reliability.test.ts tests/sites-edit-persistence.test.ts tests/exact-template-workflow.test.ts",
     "test:templates": "vitest run --testTimeout=300000 tests/site-templates-t1.test.ts",
+    "test:templates:pilots": "vitest run --maxWorkers=1 --testTimeout=1200000 tests/pilot-template-context.test.ts tests/pilot-template-integration.test.ts tests/template-assets-infrastructure.test.ts",
     "test:templates:t2a": "vitest run --testTimeout=300000 tests/site-templates-t2a.test.ts",
     "test:templates:t2b": "vitest run --testTimeout=300000 tests/site-templates-t2b.test.ts",
     "test:templates:phase4a": "vitest run --testTimeout=300000 tests/site-templates-phase-4a.test.ts",
@@ -23,6 +25,8 @@
     "template:review": "npm run build:server && node dist/templates/cli/template-review-cli.js",
     "template:catalog:register": "npm run build:server && node --env-file-if-exists=.env dist/templates/cli/template-catalog-register-cli.js",
     "template:catalog:publish-all": "npm run build:server && node --env-file-if-exists=.env dist/templates/cli/template-catalog-publish-all-cli.js",
+    "template:catalog:validate": "npm run build:server && node dist/templates/cli/template-catalog-validate-cli.js",
+    "template:catalog:visibility": "npm run build:server && node --env-file-if-exists=.env dist/templates/cli/template-catalog-visibility-cli.js",
     "build": "npm run build:server && npm run build:web",
     "publish:cloud-attest": "npm run build:server && node --env-file-if-exists=.env dist/publishing/cloud/cloud-build-attest-cli.js",
     "build:server": "tsc -p tsconfig.build.json && node scripts/copy-server-assets.mjs",
@@ -102,7 +106,6 @@
     "postcss": "^8.5.6",
     "prettier": "^3.0.0",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.0",
     "typescript-eslint": "^8.0.0",
     "vitest": "^3.0.0"
   },
@@ -131,6 +134,7 @@
     "redis": "^5.12.1",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
-    "sonner": "^1.7.4"
+    "sonner": "^1.7.4",
+    "typescript": "^5.7.0"
   }
 }

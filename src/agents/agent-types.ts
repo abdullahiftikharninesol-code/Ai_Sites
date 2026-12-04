@@ -1,3 +1,4 @@
+import type { CacheUsage } from "./cache-usage.js";
 export type AgentRole = "system" | "user" | "assistant" | "tool";
 /** Narrow, provider-neutral image input contract. Screenshots only; never arbitrary SVG/HTML. */
 export type AgentImageMimeType = "image/png" | "image/jpeg" | "image/webp";
@@ -141,7 +142,7 @@ export interface AgentResponse {
   readonly model: string;
   readonly message: AgentMessage;
   readonly toolCalls: readonly AgentToolCall[];
-  readonly usage: {
+  readonly usage: CacheUsage & {
     readonly inputTokens: number;
     readonly cachedInputTokens?: number;
     readonly outputTokens: number;

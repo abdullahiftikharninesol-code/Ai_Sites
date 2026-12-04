@@ -1,0 +1,41 @@
+import fs from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+const root=process.cwd().replaceAll('\\','/'),catalog=process.env.CATALOG24_FIXTURE_ROOT||root+'/template-drafts/catalog-24',require=createRequire(root+'/package.json');
+const {chromium}=require('playwright'),{build,preview}=await import(pathToFileURL((process.env.CATALOG24_DEPENDENCY_ROOT||root)+'/node_modules/vite/dist/node/index.js'));
+const run='D:/CodexTemp/catalog24/qa-'+new Date().toISOString().replace(/[:.]/g,'-');await fs.mkdir(run,{recursive:true});
+const selection=process.argv.slice(2),all=(await fs.readdir(catalog,{withFileTypes:true})).filter(x=>x.isDirectory()&&!x.name.startsWith('.')).map(x=>x.name);
+const approved=JSON.parse(await fs.readFile(root+'/template-drafts/catalog-24/catalog.json','utf8')).templates.map(x=>x.key);const keys=selection.length?selection:approved;if(keys.some(key=>!approved.includes(key)))throw Error('Unknown template key');
+const browser=await chromium.launch({headless:true});const results=[];
+const axe='D:/Abdullah/getchatly-frontend-new/node_modules/axe-core/axe.min.js';let hasAxe=true;try{await fs.access(axe);}catch{hasAxe=false;}
+const assert=(value,message)=>{if(!value)throw Error(message);};
+try{for(const key of keys){const row={key,build:false,pages:[],interactions:[],failures:[]};results.push(row);let server;
+ try{
+  const dir=catalog+'/'+key,manifest=JSON.parse(await fs.readFile(dir+'/site-template.json','utf8')),dist=run+'/'+key+'/dist';await fs.mkdir(run+'/'+key,{recursive:true});
+  await build({root:dir,configFile:false,envFile:false,logLevel:'error',cacheDir:'D:/DevCache/Temp/catalog24-build/'+key,build:{outDir:dist,emptyOutDir:false}});row.build=true;
+  server=await preview({root:dir,configFile:false,envFile:false,logLevel:'error',build:{outDir:dist},preview:{host:'127.0.0.1',port:4491,strictPort:true}});
+  const assetSidecar=JSON.parse(await fs.readFile(dir+'/template-assets.json','utf8'));
+  for(const width of [1440,768,390]){
+   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage();const errors=[],network=[];
+   await context.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:4491')||r.request().url().startsWith('data:')?r.continue():(network.push(r.request().url()),r.abort()));
+   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+   for(const route of manifest.routes){await page.goto('http://127.0.0.1:4491'+route.path,{waitUntil:'networkidle'});await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode();}));});const checks=await page.evaluate(()=>({h1:document.querySelectorAll('h1').length,main:document.querySelectorAll('main').length,overflow:document.documentElement.scrollWidth>innerWidth+1,unlabelled:[...document.querySelectorAll('input:not([type=hidden]),select,textarea')].filter(n=>n.getClientRects().length&&!n.labels?.length&&!n.getAttribute('aria-label')&&!n.getAttribute('aria-labelledby')).length,unnamed:[...document.querySelectorAll('button')].filter(n=>n.getClientRects().length&&!n.textContent.trim()&&!n.getAttribute('aria-label')&&!n.getAttribute('aria-labelledby')).length,motion:document.getAnimations().filter(a=>a.playState==='running'&&Number(a.effect.getComputedTiming().duration)>1).length,fonts:[...document.fonts].filter(f=>f.status==='loaded').length}));
+    let accessibility=[];if(hasAxe){await page.addScriptTag({path:axe});accessibility=await page.evaluate(async()=>{const r=await window.axe.run({exclude:[['.space__index[aria-hidden="true"]']]},{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.slice(0,6).map(n=>n.target)}));});}
+    row.pages.push({width,route:route.path,...checks,accessibility});if(checks.h1!==1||checks.main!==1||checks.overflow||checks.unlabelled||checks.unnamed||checks.motion||accessibility.length)row.failures.push({width,route:route.path,checks,accessibility});
+    if(route.path==='/'){await page.evaluate(async assets=>{for(const [i,a]of assets.filter(a=>a.type==='font').entries()){const f=new FontFace('package-font-'+i,'url("/'+a.path.replace(/^public\//,'')+'")');await f.load();}},assetSidecar.assets);row.decodedFontFiles=assetSidecar.assets.filter(a=>a.type==='font').length;}
+    if(route.path==='/')await page.screenshot({path:run+'/'+key+'/home-'+width+'.png',fullPage:true});
+   }
+   if(width===390){await page.goto('http://127.0.0.1:4491',{waitUntil:'networkidle'});const menu=page.getByRole('button',{name:/^menu$|open menu|open navigation/i}).first();if(await menu.count()){const handle=await menu.elementHandle();await menu.click();assert(await handle.getAttribute('aria-expanded')==='true'||await page.getByRole('dialog').count()>0,'Mobile navigation did not open');row.interactions.push('mobile-navigation');}}
+   assert(!errors.length,'Browser errors: '+errors.join('; '));assert(!network.length,'External requests: '+network.join('; '));await context.close();
+  }
+  const page=await browser.newPage();await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:4491')?r.continue():r.abort());
+  if(key==='ecommerce-store'){
+   await page.goto('http://127.0.0.1:4491/shop');await page.getByLabel('Find an object').fill('lamp');assert(await page.locator('.catalog .product-card').count()===1,'Search result mismatch');await page.locator('.catalog .product-card a').click();assert(await page.locator('h1').innerText()==='Arc Table Lamp','Wrong product detail');await page.getByRole('button',{name:'Smoke',exact:true}).click();assert(await page.getByRole('button',{name:'Smoke',exact:true}).getAttribute('aria-pressed')==='true','Finish selection failed');await page.getByRole('button',{name:'Increase quantity'}).click();await page.getByRole('button',{name:/Add to bag/}).click();await page.getByRole('link',{name:/Shopping bag with/}).click();assert((await page.locator('h1').innerText()).includes('shopping bag'),'Bag route failed');assert(await page.getByLabel('Quantity for Arc Table Lamp').inputValue()==='2','Bag quantity mismatch');await page.reload();assert(await page.getByLabel('Quantity for Arc Table Lamp').inputValue()==='2','Bag persistence failed');await page.getByRole('button',{name:'Review demo order'}).click();assert((await page.getByRole('status').innerText()).includes('No order has been placed'),'Demo review misleading');await page.getByRole('button',{name:'Remove Arc Table Lamp'}).click();assert((await page.locator('main').innerText()).includes('Your bag is empty'),'Remove failed');row.interactions.push('search','per-product-routing','finish-selection','quantity','cart-add-remove','reload-persistence','demo-review');
+  }
+  if(key==='restaurant-corner'){
+   await page.goto('http://127.0.0.1:4491/menu');await page.getByRole('button',{name:'Drinks',exact:true}).click();assert(await page.locator('.menu-group').count()===1,'Drinks includes food groups');assert((await page.locator('.menu-sheet').innerText()).includes('Garden spritz'),'Drinks data missing');await page.getByRole('button',{name:'Lunch',exact:true}).click();assert(!(await page.locator('.menu-sheet').innerText()).includes('Garden spritz'),'Lunch includes drinks');await page.goto('http://127.0.0.1:4491/reservations');assert(!!await page.locator('input[type=date]').getAttribute('min'),'Past-date constraint missing');row.interactions.push('menu-content-switching','past-date-constraint');
+  }
+  await page.close();row.passed=!row.failures.length;
+ }catch(e){row.failures.push({error:e.stack});row.passed=false;}finally{if(server)await new Promise(resolve=>server.httpServer.close(resolve));await fs.writeFile(run+'/results.json',JSON.stringify(results,null,2));console.log(key+': '+(row.passed?'PASS':'FAIL')+' ('+row.pages.length+' route/viewport checks)');}
+}}finally{await browser.close();}
+await fs.writeFile('D:/CodexTemp/catalog24/latest-qa.json',JSON.stringify({run,results},null,2));console.log('QA evidence: '+run);if(results.some(r=>!r.passed))process.exitCode=1;

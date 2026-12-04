@@ -1,3 +1,4 @@
+import { templateMetadata, validateTemplateMetadata, type TemplateMetadata } from "../domain/template-metadata.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ApplicationError } from "../../app/errors/application-error.js";
@@ -11,7 +12,7 @@ import {
 
 export const TEMPLATE_MANIFEST_FILE = "site-template.json";
 
-export interface TemplateManifest {
+export interface TemplateManifest extends TemplateMetadata {
   readonly templateKey: string;
   readonly version: number;
   readonly name: string;
@@ -23,6 +24,7 @@ export interface TemplateManifest {
 }
 
 const ALLOWED_FIELDS = new Set([
+  "subcategory", "displayOrder", "capabilities", "designProfile",
   "templateKey",
   "version",
   "name",
@@ -71,7 +73,9 @@ export function parseTemplateManifest(value: unknown): TemplateManifest {
   if (!Array.isArray(input.tags) || input.tags.some((tag) => typeof tag !== "string"))
     throw manifestError("tags must be an array of strings");
   if (typeof input.version !== "number") throw manifestError("version must be a number");
+  try { validateTemplateMetadata(input); } catch (error) { throw manifestError(error instanceof Error ? error.message : "Invalid template metadata", error); }
   const manifest: TemplateManifest = {
+    ...templateMetadata(input),
     templateKey: text(input.templateKey, "templateKey"),
     version: input.version,
     name: text(input.name, "name"),
@@ -85,6 +89,7 @@ export function parseTemplateManifest(value: unknown): TemplateManifest {
     throw manifestError("categoryKey must be lowercase and URL-safe");
   try {
     validateSiteTemplate({
+      ...templateMetadata(manifest),
       id: "manifest-validation",
       templateKey: manifest.templateKey,
       version: manifest.version,

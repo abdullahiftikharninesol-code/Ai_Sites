@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { verifyPublicCatalog } from "../application/verify-public-catalog.js";
+import { resolveCatalogSelection } from "../application/approved-catalog-lineup.js";
+import { parseCatalogCliArguments } from "./catalog-cli-arguments.js";
 import { loadConfig } from "../../app/config/environment.js";
 import { ApplicationError } from "../../app/errors/application-error.js";
 import { loadPersistenceConfig } from "../../persistence/persistence-config.js";
@@ -12,10 +14,6 @@ import {
   ApprovedTemplateCatalogPublicationService,
   type ApprovedCatalogPublicationResult,
 } from "../application/approved-template-catalog-publication.js";
-import {
-  APPROVED_TEMPLATE_CATEGORIES,
-  EXPECTED_CATEGORY_BY_TEMPLATE,
-} from "../application/approved-template-catalog-registration.js";
 import { TemplateCatalogService } from "../application/template-catalog-service.js";
 import { TemplateCatalogCache } from "../cache/template-catalog-cache.js";
 import { createMongoTemplateModels } from "../persistence/mongo-template-models.js";
@@ -28,39 +26,6 @@ import { TrustedInternalTemplateBuildRunner } from "../publishing/template-build
 
 const REQUIRED_BUCKET = "bucket-chatbot-ni";
 
-async function verifyPublicCatalog(
-  catalog: TemplateCatalogService,
-): Promise<{ readonly templates: number; readonly categories: number }> {
-  const categories = await catalog.listActiveCategories();
-  const templates = await catalog.listActiveTemplates({ tags: [], page: 1, limit: 100 });
-  if (categories.data.length !== 8 || templates.data.length !== 8)
-    throw new Error("Public template catalog count verification failed");
-  for (const definition of APPROVED_TEMPLATE_CATEGORIES) {
-    const expected = Object.entries(EXPECTED_CATEGORY_BY_TEMPLATE).find(
-      ([, categoryKey]) => categoryKey === definition.categoryKey,
-    )?.[0];
-    const filtered = await catalog.listActiveTemplates({
-      category: definition.categoryKey,
-      tags: [],
-      page: 1,
-      limit: 100,
-    });
-    if (filtered.data.length !== 1 || filtered.data[0]?.templateKey !== expected)
-      throw new Error(`Public category filter failed: ${definition.categoryKey}`);
-  }
-  for (const template of templates.data) {
-    const serialized = template as unknown as Record<string, unknown>;
-    if ("sourceObject" in serialized || "sourceSha256" in serialized)
-      throw new Error("Private source metadata was exposed publicly");
-    for (const preview of Object.values(template.previews))
-      if (
-        typeof preview !== "string" ||
-        !preview.startsWith(`https://storage.googleapis.com/${REQUIRED_BUCKET}/sites/templates/`)
-      )
-        throw new Error("Public preview URL verification failed");
-  }
-  return { templates: templates.data.length, categories: categories.data.length };
-}
 
 function printResult(
   result: ApprovedCatalogPublicationResult,
@@ -89,12 +54,36 @@ function printResult(
 }
 
 async function main(): Promise<void> {
-  if (process.argv.length > 2) throw new Error("This command does not accept arguments");
+  const args = parseCatalogCliArguments(process.argv.slice(2), { allowDryRun: true });
+  // Validate the local selection before any database, Redis or GCS client is created.
+  const selection = await resolveCatalogSelection(args.root, args.templateKeys);
+  console.info(`catalog root: ${args.root}`);
+  console.info(`approved lineup: ${selection.lineup ? `${selection.lineup.length} templates` : "ABSENT (directory discovery)"}`);
+  console.info(`selected templates: ${selection.templateKeys.length}`);
   const config = loadConfig();
   if (config.templateGcsBucket !== REQUIRED_BUCKET)
     throw new Error(`SITES_TEMPLATE_GCS_BUCKET must be ${REQUIRED_BUCKET}`);
   const persistence = loadPersistenceConfig();
   const mongo = getSharedMongoConnection(persistence.databaseUri);
+  if (args.dryRun) {
+    // Preflight: registered drafts, metadata and active categories only. No build,
+    // GCS client, upload, activation or cache invalidation.
+    const forbidden = () => Promise.reject(new Error("dry run must not write"));
+    try {
+      await connectMongo(mongo);
+      const models = createMongoTemplateModels(mongo.connection, { readOnly: true });
+      const publication = new ApprovedTemplateCatalogPublicationService(new MongoSiteTemplateRepository(models), new MongoSiteCategoryRepository(models),
+        { bucketName: REQUIRED_BUCKET, readObject: forbidden, putObject: forbidden }, { invalidateTemplateCatalogCache: forbidden },
+        { build: forbidden });
+      const ready = await publication.preflight(args.root, selection.templateKeys);
+      console.info("DRY RUN: no build, upload, activation or cache invalidation was performed");
+      console.info("Source storage privacy and cloud IAM: NOT VERIFIED by this metadata-only dry run");
+      for (const item of ready) console.info(`template ${item.templateKey} v${item.version}: ${item.status === "active" ? "already active (would verify artifacts and source policy)" : "registered clean draft; source policy and IAM still require verification"}`);
+    } finally {
+      await disconnectMongo(mongo);
+    }
+    return;
+  }
   const redis = new SharedRedisConnection({ ...(config.redisUrl ? { url: config.redisUrl } : {}) });
   try {
     await connectMongo(mongo);
@@ -106,13 +95,13 @@ async function main(): Promise<void> {
     const publication = new ApprovedTemplateCatalogPublicationService(
       templates,
       categories,
-      new GoogleCloudTemplateArtifactStorage(config.templateGcsBucket),
+      new GoogleCloudTemplateArtifactStorage(config.templateGcsBucket, undefined, { sourceBucketName: config.templateSourceGcsBucket }),
       {
         invalidateTemplateCatalogCache: () => cache.requireTemplateCatalogCacheInvalidation(),
       },
       new TrustedInternalTemplateBuildRunner(),
     );
-    const result = await publication.publishAll(resolve("templates"));
+    const result = await publication.publishAll(args.root, selection.templateKeys);
     const generationAfter = await cache.generation();
     if (Number(generationAfter) <= Number(generationBefore))
       throw new Error("Template catalog generation did not increase");
@@ -122,7 +111,7 @@ async function main(): Promise<void> {
       cache,
       config.templateGcsBucket,
     );
-    const publicCounts = await verifyPublicCatalog(catalog);
+    const publicCounts = await verifyPublicCatalog(catalog, result.templates.map(template => template.templateKey), config.templateGcsBucket);
     printResult(result, generationBefore, generationAfter, publicCounts);
   } finally {
     await redis.close();

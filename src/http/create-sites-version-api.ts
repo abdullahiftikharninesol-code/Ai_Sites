@@ -14,6 +14,12 @@ import { productionVercelPublishing, type ProductionPublishingDependencies } fro
 import { isLivePublishingEnabled } from "../publishing/vercel-publish-service.js";
 import { loadVercelIntegrationConfig } from "../integrations/vercel/vercel-integration-config.js";
 import { productionDiagnostics, productionReadiness, type ProductionReadinessDependencies } from "./production-readiness.js";
+import { productionTemplateCatalog, type ProductionTemplateCatalog } from "./production-template-catalog.js";
+import { productionProjectApi } from "./production-project-api.js";
+import type { SitesApiService } from "../sites/application/sites-api-service.js";
+import { productionProjectStorage } from "./production-project-storage.js";
+import type { Storage } from "@google-cloud/storage";
+import type { GcsProjectArtifactStore } from "../persistence/gcs-project-artifact-store.js";
 
 interface ProductionHttpDependencies {
   readonly database: Pick<MongoConnectionManager, "connection" | "connect" | "disconnect" | "status">;
@@ -27,6 +33,12 @@ interface ProductionHttpDependencies {
   readonly preparation?: ProductionPreparationDependencies;
   readonly publishing?: ProductionPublishingDependencies;
   readonly readiness?: ProductionReadinessDependencies;
+  readonly templateCatalog?: ProductionTemplateCatalog;
+  /** Trusted application composition. Absent until durable storage/execution are verified (Task 3). */
+  readonly projectApplication?: SitesApiService;
+  readonly projectStorageClient?: Storage;
+  /** Approved execution/preview composition stays separate from durable storage. */
+  readonly projectApplicationFactory?: (storage: GcsProjectArtifactStore, database: ProductionHttpDependencies["database"]) => SitesApiService;
   /** Testable bounded drain; production defaults to 30 seconds. No forced DB disconnect on timeout. */
   readonly shutdownTimeoutMs?: number;
 }
@@ -40,6 +52,11 @@ export function createSitesVersionApi(env: NodeJS.ProcessEnv = process.env, depe
   const readiness = productionReadiness(config, loadVercelIntegrationConfig(env).configured, diagnostics, dependencies?.readiness);
   const database = dependencies?.database ?? new MongoConnectionManager(databaseUri);
   const identities = dependencies?.identities ?? new MongoIdentityRepository(database.connection);
+  const templates = productionTemplateCatalog(database.connection, env, dependencies?.templateCatalog);
+  const storage = productionProjectStorage(env, dependencies?.projectStorageClient);
+  const storageReady = async () => { try { if (!storage) return false; await storage.assertReady(); return true; } catch { return false; } };
+  const projectApplication = dependencies?.projectApplication ?? (storage ? dependencies?.projectApplicationFactory?.(storage, database) : undefined);
+  const projects = productionProjectApi(projectApplication, storage ? storageReady : undefined);
   const shutdown = new AbortController();
   const accounts = productionVercelAccounts(database.connection, env, dependencies?.vercel, shutdown.signal, readiness.observe("oauth"));
   const preparation = productionPublishPreparation(database.connection, accounts, env, dependencies?.preparation, shutdown.signal, config, readiness.observe("preparation"));
@@ -67,10 +84,12 @@ export function createSitesVersionApi(env: NodeJS.ProcessEnv = process.env, depe
     jwtKey: () => { if (!env.JWTKEY?.trim()) diagnostics.report("authentication", "unavailable", "AUTHENTICATION_UNAVAILABLE"); return env.JWTKEY; },
     isReady: async () => {
       try { return ready && !stopping && await readiness.check(database.status().connected, !!env.JWTKEY?.trim()) &&
-        ready && !stopping && database.status().connected && !!env.JWTKEY?.trim(); }
+        (!storage || await storageReady()) && ready && !stopping && database.status().connected && !!env.JWTKEY?.trim(); }
       catch { diagnostics.report("database", "unavailable", "DATABASE_STATUS_UNAVAILABLE"); return false; }
     },
     routes: [
+      ...templates.routes,
+      ...projects.routes,
       ...accounts.routes,
       preparation.route,
       publishing.route,
@@ -78,7 +97,12 @@ export function createSitesVersionApi(env: NodeJS.ProcessEnv = process.env, depe
       ...productionWebsiteRoutes(dependencies?.websites ?? mongoWebsiteReads(database.connection)),
       productionWebsiteRenameRoute(dependencies?.websiteRenames ?? mongoWebsiteRenames(database.connection)),
       productionSavedSourceRoute(dependencies?.savedSources ?? mongoSavedSourceRepository(database.connection),
-        config.dataRoot ? dependencies?.sourceArtifacts ?? savedSourceArtifactReader(config.dataRoot) : { read: () => { requireProductionDataRoot(config); return Promise.resolve(undefined); } }),
+        projectApplication ? { read: async ref => {
+          await projectApplication.ready("storage");
+          return projectApplication.product.artifacts.get(ref);
+        } } : storage ? { read: async ref => { await storage.assertReady(); return storage.get(ref); } }
+          : env.NODE_ENV === "production" ? { read: () => Promise.reject(Object.assign(new Error("Durable project storage is required"), { code: "PROJECT_STORAGE_UNAVAILABLE" })) }
+          : config.dataRoot ? dependencies?.sourceArtifacts ?? savedSourceArtifactReader(config.dataRoot) : { read: () => { requireProductionDataRoot(config); return Promise.resolve(undefined); } }),
     ],
   });
   return {
@@ -95,6 +119,8 @@ export function createSitesVersionApi(env: NodeJS.ProcessEnv = process.env, depe
           if (stopping) throw new Error("Sites HTTP API is closing");
           await readiness.checkStorage();
           if (stopping) throw new Error("Sites HTTP API is closing");
+          await projects.start();
+          if (stopping) throw new Error("Sites HTTP API is closing");
           await publishing.initialize();
           if (stopping) throw new Error("Sites HTTP API is closing");
           const url = await server.start().catch((error: unknown) => { diagnostics.report("http", "failed", "HTTP_LISTEN_FAILED"); throw error; });
@@ -104,7 +130,7 @@ export function createSitesVersionApi(env: NodeJS.ProcessEnv = process.env, depe
           return url;
         } catch (error) {
           ready = false; readiness.failed();
-          await drain([server.close().then(() => server.drainRequests()), publishing.close(), preparation.close(), accounts.close()]);
+          await drain([server.close().then(() => server.drainRequests()).then(() => projects.close()).then(() => templates.close()), publishing.close(), preparation.close(), accounts.close()]);
           await disconnect();
           throw error;
         }
@@ -114,7 +140,7 @@ export function createSitesVersionApi(env: NodeJS.ProcessEnv = process.env, depe
       if (!stopping) readiness.stopping();
       stopping = true; ready = false;
       if (closing) return closing;
-      const draining = [server.close().then(() => server.drainRequests()), publishing.close(), preparation.close(), accounts.close()];
+      const draining = [server.close().then(() => server.drainRequests()).then(() => projects.close()).then(() => templates.close()), publishing.close(), preparation.close(), accounts.close()];
       return closing ??= (async () => {
         await drain([starting?.catch(() => undefined) ?? Promise.resolve(), ...draining]);
         await disconnect();

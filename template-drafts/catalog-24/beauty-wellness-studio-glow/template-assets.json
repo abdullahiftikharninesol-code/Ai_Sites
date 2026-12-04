@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/syne-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/syne@5.3.0; https://registry.npmjs.org/@fontsource-variable/syne/-/syne-5.3.0.tgz; SHA256 68b623f0e45b905041b2edb9b2e4f563a505f13db1cd06b5f1946eb2e1f47048",
+      "author": "Syne project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/syne-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/albert-sans-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/albert-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/albert-sans/-/albert-sans-5.3.0.tgz; SHA256 c77a8b7485a23e42d3e468e1dd7aef2778a2c21975553fb1305417171e60b49e",
+      "author": "Albert Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/albert-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/albert-sans-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/albert-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/albert-sans/-/albert-sans-5.3.0.tgz; SHA256 c2fb6fda415c7bf5926c15aa98f759da45cdc5ac4ac6925a72a84db4eb3862a3",
+      "author": "Albert Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/albert-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Studio Glow; no external pixels, stock assets or generated photography; SHA256 2d8b55d06548bb4540dfc5acc4b87c3477c4c3ec3574e7e08727845f8ce173e2",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Studio Glow; no external pixels, stock assets or generated photography; SHA256 2d8b55d06548bb4540dfc5acc4b87c3477c4c3ec3574e7e08727845f8ce173e2",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Studio Glow; no external pixels, stock assets or generated photography; SHA256 2d8b55d06548bb4540dfc5acc4b87c3477c4c3ec3574e7e08727845f8ce173e2",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Studio Glow; no external pixels, stock assets or generated photography; SHA256 2d8b55d06548bb4540dfc5acc4b87c3477c4c3ec3574e7e08727845f8ce173e2",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

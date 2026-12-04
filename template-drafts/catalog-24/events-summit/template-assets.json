@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/oswald-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/oswald@5.3.0; https://registry.npmjs.org/@fontsource-variable/oswald/-/oswald-5.3.0.tgz; SHA256 bd73278ee0c50041b91b4c03d1229e35b501637f46b6409e7da2d3a758446ea5",
+      "author": "Oswald project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/oswald-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/space-grotesk-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/space-grotesk@5.3.0; https://registry.npmjs.org/@fontsource-variable/space-grotesk/-/space-grotesk-5.3.0.tgz; SHA256 0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+      "author": "Space Grotesk project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/space-grotesk-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Summit; no external pixels, stock assets or generated photography; SHA256 c236f42a100a51a1e5447788b6c257f45bd8f7820121ac4007baf6f9710ebb03",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Summit; no external pixels, stock assets or generated photography; SHA256 c236f42a100a51a1e5447788b6c257f45bd8f7820121ac4007baf6f9710ebb03",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Summit; no external pixels, stock assets or generated photography; SHA256 c236f42a100a51a1e5447788b6c257f45bd8f7820121ac4007baf6f9710ebb03",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Summit; no external pixels, stock assets or generated photography; SHA256 c236f42a100a51a1e5447788b6c257f45bd8f7820121ac4007baf6f9710ebb03",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-4.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Summit; no external pixels, stock assets or generated photography; SHA256 c236f42a100a51a1e5447788b6c257f45bd8f7820121ac4007baf6f9710ebb03",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

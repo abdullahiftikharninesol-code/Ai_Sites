@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SiteProject } from "../sites/domain/entities.js";
 import type { SiteId } from "../shared/types.js";
-import { VercelIntegrationError, type VercelConnectionService, type VercelCredentials } from "../integrations/vercel/vercel-connection-service.js";
+import { VERCEL_TOKEN_RENEW_BEFORE_MS, VercelIntegrationError, vercelConnectionKey, type VercelConnectionService, type VercelCredentialOptions, type VercelCredentials } from "../integrations/vercel/vercel-connection-service.js";
 import type { LinkedVercelProject } from "../integrations/vercel/vercel-project-provider.js";
 import { classifyVercelApiError } from "../integrations/vercel/vercel-api-errors.js";
 import { VercelApiError, type VercelAuth } from "../integrations/vercel/vercel-projects-client.js";
@@ -605,6 +605,9 @@ export class VercelPublishService {
             throw new PublishingError("VERCEL_NOT_CONNECTED", "The Vercel connection this update started with was disconnected or replaced, so it was stopped. Reconnect Vercel and publish again.");
           connectionCheckedAt = Date.now();
         },
+        // Short-lived tokens are renewed for the same connection only (never another account's).
+        resolveAuth: this.#tokenRenewal(ownerId, credentials, () =>
+          new PublishingError("VERCEL_NOT_CONNECTED", "The Vercel connection this update started with was disconnected or replaced, so it was stopped. Reconnect Vercel and publish again.")),
       });
       stats = api.stats;
       const accountLabel = (await this.#o.connections.activeAccount?.(ownerId))?.displayName;
@@ -1127,17 +1130,45 @@ export class VercelPublishService {
     return (await this.#o.repository.findPublication(op.siteId)) ?? record;
   }
 
-  async #credentials(ownerId: string) {
+  async #credentials(ownerId: string, options?: VercelCredentialOptions) {
     try {
-      return await this.#o.connections.credentials(ownerId);
+      return await (options ? this.#o.connections.credentials(ownerId, options) : this.#o.connections.credentials(ownerId));
     } catch (error) {
       if (error instanceof VercelIntegrationError)
         throw new PublishingError(
-          error.code === "VERCEL_INTEGRATION_NOT_CONFIGURED" ? "VERCEL_INTEGRATION_NOT_CONFIGURED" : error.code === "VERCEL_TOKEN_UNAVAILABLE" ? "VERCEL_TOKEN_UNAVAILABLE" : "VERCEL_NOT_CONNECTED",
+          error.code === "VERCEL_INTEGRATION_NOT_CONFIGURED" ? "VERCEL_INTEGRATION_NOT_CONFIGURED" : error.code === "VERCEL_TOKEN_UNAVAILABLE" ? "VERCEL_TOKEN_UNAVAILABLE"
+            : error.code === "VERCEL_TOKEN_RENEWAL_UNAVAILABLE" ? "VERCEL_UNAVAILABLE" : "VERCEL_NOT_CONNECTED",
           error.message,
         );
       throw error;
     }
+  }
+
+  /**
+   * Current token for a session pinned to `pinned`'s connection: reused while
+   * it has life left, otherwise (or after a 401) taken from the connection
+   * service, which renews it. A different connection is refused, not used.
+   */
+  #tokenRenewal(ownerId: string, pinned: VercelCredentials, changed: () => PublishingError) {
+    let current: VercelAuth = { accessToken: pinned.accessToken, teamId: pinned.teamId };
+    let expiresAt = pinned.accessTokenExpiresAt;
+    return async (_auth: VercelAuth, rejected?: string): Promise<VercelAuth> => {
+      if (!rejected && (!expiresAt || expiresAt.getTime() - this.#now().getTime() > VERCEL_TOKEN_RENEW_BEFORE_MS)) return current;
+      if (rejected && rejected !== current.accessToken) return current;
+      const next = await this.#credentials(ownerId, rejected ? { rejectedAccessToken: rejected } : undefined);
+      if (vercelConnectionKey(next) !== vercelConnectionKey(pinned)) throw changed();
+      current = { accessToken: next.accessToken, teamId: next.teamId };
+      expiresAt = next.accessTokenExpiresAt;
+      return current;
+    };
+  }
+
+  /** Reconciliation sessions: the connection each `auth` was created for. */
+  readonly #pins = new WeakMap<VercelAuth, string>();
+  #pinnedAuth(credentials: VercelCredentials): VercelAuth {
+    const auth: VercelAuth = { accessToken: credentials.accessToken, teamId: credentials.teamId };
+    this.#pins.set(auth, vercelConnectionKey(credentials));
+    return auth;
   }
 
   async #vercel<T>(operation: () => Promise<T>): Promise<T> {
@@ -1272,8 +1303,9 @@ export class VercelPublishService {
         if (publication.accountId !== (credentials.teamId ?? credentials.vercelUserId)) continue;
         const host = hostOf(publication.publicUrl);
         if (!host) continue;
-        const observed = (await api.getAliasDeploymentId({ accessToken: credentials.accessToken, teamId: credentials.teamId }, host, publication.projectId)) ?? null;
-        await renew(); await this.#assertReconcileConnection(publication.ownerId, publication.accountId, { accessToken: credentials.accessToken, teamId: credentials.teamId });
+        const auth = this.#pinnedAuth(credentials);
+        const observed = (await api.getAliasDeploymentId(auth, host, publication.projectId)) ?? null;
+        await renew(); await this.#assertReconcileConnection(publication.ownerId, publication.accountId, auth);
         await renew();
         if (!await this.#o.repository.recordPublicationCheck(publication.siteId, publication.operationId, { checkedAt: this.#now(), observedDeploymentId: observed }, { token, now: this.#now() })) continue;
         summary.publicationsChecked++;
@@ -1299,18 +1331,29 @@ export class VercelPublishService {
   #reconcileApi(ownerId: string, accountId: string | undefined, renew: () => Promise<void>) {
     return guardVercelDeployments(this.#o.deployments, {
       budget: this.#reconcileLimits.requestsPerItem, readRetries: 0, maxRetryAfterMs: 0, sleep: (ms) => this.#sleep(ms),
-      beforeRequest: async auth => { await renew(); await this.#assertReconcileConnection(ownerId, accountId, auth); await renew(); },
+      // Every request (cancellation included) is checked against the pinned connection and sent with its current token.
+      resolveAuth: async (auth, rejected) => {
+        await renew();
+        const credentials = await this.#assertReconcileConnection(ownerId, accountId, auth, rejected);
+        await renew();
+        return { accessToken: credentials.accessToken, teamId: credentials.teamId };
+      },
       checkCancellation: true,
     });
   }
 
-  /** Pin an item's requests and observations to the connection it started with, including cancellation. */
-  async #assertReconcileConnection(ownerId: string, accountId: string | undefined, auth: VercelAuth) {
+  /**
+   * Pin an item's requests and observations to the connection it started with,
+   * including cancellation. Compares the connection's identity, never the
+   * token: a renewed token is the same connection, a reconnection is not.
+   */
+  async #assertReconcileConnection(ownerId: string, accountId: string | undefined, auth: VercelAuth, rejectedAccessToken?: string) {
     this.#o.shutdownSignal?.throwIfAborted();
-    const credentials = await this.#credentials(ownerId);
+    const credentials = await this.#credentials(ownerId, rejectedAccessToken ? { rejectedAccessToken } : undefined);
     this.#o.shutdownSignal?.throwIfAborted();
-    if (!accountId || accountId !== (credentials.teamId ?? credentials.vercelUserId) || credentials.teamId !== auth.teamId || credentials.accessToken !== auth.accessToken)
+    if (!accountId || accountId !== (credentials.teamId ?? credentials.vercelUserId) || credentials.teamId !== auth.teamId || this.#pins.get(auth) !== vercelConnectionKey(credentials))
       throw new PublishingError("VERCEL_ACCOUNT_MISMATCH", "The Vercel connection changed while this publishing outcome was being checked. Reconnect the original account to check again.");
+    return credentials;
   }
 
   async #reconcileOperation(op: PublishOperationRecord, api: VercelDeploymentsClient, renew: () => Promise<void>, signal: AbortSignal): Promise<"PUBLISHED" | "FAILED" | "CANCELLED" | "UNVERIFIED"> {
@@ -1348,7 +1391,7 @@ export class VercelPublishService {
         await write({});
         return "UNVERIFIED";
       }
-      session = { auth: { accessToken: credentials.accessToken, teamId: credentials.teamId }, api };
+      session = { auth: this.#pinnedAuth(credentials), api };
     } catch {
       await write({});
       return "UNVERIFIED";

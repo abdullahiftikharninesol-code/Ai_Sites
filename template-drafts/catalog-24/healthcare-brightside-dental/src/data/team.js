@@ -1,0 +1,80 @@
+import { portraits } from "./images.js";
+
+// Fictional clinicians. Names, credentials and biographies are SAMPLE CONTENT.
+export const team = [
+  {
+    id: "okafor",
+    name: "Dr. Amara Okafor",
+    credentials: "DDS",
+    role: "Principal dentist",
+    portrait: portraits.okafor,
+    short: "Leads general and restorative care, and has a soft spot for nervous patients.",
+    bio: [
+      "Amara opened Brightside after a decade in community and hospital dentistry. She plans treatment around what matters to each patient, explaining options in plain language before anything begins.",
+      "She runs the practice's comfort program for anxious patients, with longer appointments, agreed stop signals and the option of a first visit that is only a conversation.",
+    ],
+    expertise: ["Restorative dentistry", "Root canal treatment", "Dental anxiety support", "Treatment planning"],
+    languages: ["English", "Yoruba"],
+    days: "Monday – Thursday",
+  },
+  {
+    id: "brennan",
+    name: "Dr. Lucas Brennan",
+    credentials: "DMD, MS (Orthodontics)",
+    role: "Orthodontist",
+    portrait: portraits.brennan,
+    short: "Plans aligner and braces treatment for teens and adults.",
+    bio: [
+      "Lucas focuses on orthodontics, from clear aligners for small adjustments to fixed braces for complex bites. He shows every patient a digital preview of planned tooth movement before they decide.",
+      "Outside clinic he coaches a youth rowing team, which may explain the number of athletes in his chair.",
+    ],
+    expertise: ["Clear aligners", "Fixed braces", "Teen orthodontics", "Retention planning"],
+    languages: ["English", "French"],
+    days: "Tuesday, Thursday and Saturday",
+  },
+  {
+    id: "raman",
+    name: "Dr. Priya Raman",
+    credentials: "DDS",
+    role: "Family and children's dentist",
+    portrait: portraits.raman,
+    short: "Looks after families, from a child's first visit onwards.",
+    bio: [
+      "Priya sees patients of every age, with a particular interest in children's dentistry and prevention. Her first visits for young children are short, playful and designed to build confidence.",
+      "She also provides cosmetic bonding and whitening, and leads the practice's school outreach visits.",
+    ],
+    expertise: ["Children's dentistry", "Preventive care", "Composite bonding", "Whitening"],
+    languages: ["English", "Tamil", "Hindi"],
+    days: "Monday, Wednesday and Friday",
+  },
+  {
+    id: "ellis",
+    name: "Jordan Ellis",
+    credentials: "RDH",
+    role: "Dental hygienist",
+    portrait: portraits.ellis,
+    short: "Gentle cleans, gum care and practical, judgment-free advice.",
+    bio: [
+      "Jordan has been a hygienist for twelve years and believes small daily changes do more than lectures. Expect clear explanations, a gentle touch and a plan you can actually keep to.",
+      "Jordan manages the practice's gum health program and recall reminders.",
+    ],
+    expertise: ["Hygiene and prevention", "Gum health", "Sensitive teeth", "Orthodontic hygiene"],
+    languages: ["English"],
+    days: "Monday – Friday",
+  },
+  {
+    id: "marin",
+    name: "Sofía Marín",
+    credentials: "Treatment coordinator",
+    role: "Patient care",
+    portrait: portraits.marin,
+    short: "Your first call for appointments, estimates and insurance paperwork.",
+    bio: [
+      "Sofía helps patients understand their treatment plan, written estimate and payment options before they commit to anything.",
+      "If you are unsure what to book, Sofía is the person to talk to; she will find the right appointment and clinician for you.",
+    ],
+    expertise: ["Appointments", "Written estimates", "Insurance paperwork", "Payment plans"],
+    languages: ["English", "Spanish"],
+    days: "Monday – Saturday",
+  },
+];

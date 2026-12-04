@@ -1,4 +1,5 @@
 import { Schema, type Connection, type Model } from "mongoose";
+import type { CacheUsage } from "../../agents/cache-usage.js";
 
 export interface MongoSiteProjectRecord {
   _id: string;
@@ -7,6 +8,7 @@ export interface MongoSiteProjectRecord {
   originalPrompt: string;
   sourceArtifactRef?: string;
   sourceManifestRef?: string;
+  sourceStorage?: SourceStorageReceipt;
   status: string;
   versionNumber: number;
   lastOperation?: "GENERATE" | "EDIT" | "ROLLBACK";
@@ -21,14 +23,28 @@ export interface MongoPreviousVersionRecord {
   versionNumber: number;
   sourceArtifactRef: string;
   sourceManifestRef?: string;
+  sourceStorage?: SourceStorageReceipt;
   updatedAt: Date;
 }
+export interface SourceStorageReceipt {
+  provider: "gcs";
+  bucket: string;
+  object: string;
+  generation: string;
+  sha256: string;
+}
 
-export interface MongoSiteJobRecord {
+export interface MongoSiteJobRecord extends CacheUsage {
+  cacheCreditPolicy?: string;
   jobId: string;
   projectId: string;
   ownerId: string;
   operation: "GENERATE" | "EDIT";
+  /** The user's exact submitted prompt; set once when the job is created. */
+  prompt?: string;
+  attachmentCount?: number;
+  generationRequestId?: string;
+  generationFingerprint?: string;
   status: string;
   stage: string;
   provider: string;
@@ -75,6 +91,10 @@ export interface MongoModels {
   readonly creditHolds: Model<MongoCreditHoldRecord>;
 }
 
+const sourceStorageSchema = new Schema<SourceStorageReceipt>({
+  provider: { type: String, enum: ["gcs"], required: true }, bucket: { type: String, required: true }, object: { type: String, required: true },
+  generation: { type: String, required: true }, sha256: { type: String, required: true, match: /^[a-f0-9]{64}$/ },
+}, { _id: false, strict: "throw" });
 const projectSchema = new Schema<MongoSiteProjectRecord>(
   {
     _id: { type: String, required: true, immutable: true },
@@ -83,6 +103,7 @@ const projectSchema = new Schema<MongoSiteProjectRecord>(
     originalPrompt: { type: String, required: true },
     sourceArtifactRef: String,
     sourceManifestRef: String,
+    sourceStorage: { type: sourceStorageSchema, required: false },
     status: { type: String, required: true },
     versionNumber: { type: Number, required: true, min: 0, default: 0 },
     lastOperation: { type: String, enum: ["GENERATE", "EDIT", "ROLLBACK"] },
@@ -92,6 +113,7 @@ const projectSchema = new Schema<MongoSiteProjectRecord>(
         versionNumber: { type: Number, required: true, min: 1 },
         sourceArtifactRef: { type: String, required: true },
         sourceManifestRef: String,
+        sourceStorage: { type: sourceStorageSchema, required: false },
         updatedAt: { type: Date, required: true },
       }, { _id: false, strict: "throw" }),
       required: false,
@@ -109,12 +131,25 @@ const jobSchema = new Schema<MongoSiteJobRecord>(
     projectId: { type: String, required: true },
     ownerId: { type: String, required: true },
     operation: { type: String, required: true, enum: ["GENERATE", "EDIT"] },
+    prompt: String,
+    attachmentCount: Number,
+    generationRequestId: String,
+    generationFingerprint: String,
     status: { type: String, required: true },
     stage: { type: String, required: true },
     provider: { type: String, required: true },
     model: String,
     inputTokens: Number,
     cachedInputTokens: Number,
+    uncachedInputTokens: Number,
+    cacheWriteInputTokens: Number,
+    cacheWrite30mInputTokens: Number,
+    cacheWrite12hInputTokens: Number,
+    estimatedCacheReadCostUsd: Number,
+    estimatedCacheWriteCostUsd: Number,
+    providerServiceTier: String,
+    providerCachePricingVersion: String,
+    cacheCreditPolicy: String,
     outputTokens: Number,
     reasoningTokens: Number,
     totalTokens: Number,
@@ -149,6 +184,7 @@ const jobSchema = new Schema<MongoSiteJobRecord>(
   { collection: "sites_jobs", versionKey: false, strict: "throw" },
 );
 jobSchema.index({ projectId: 1, createdAt: -1 });
+jobSchema.index({ ownerId: 1, projectId: 1, createdAt: -1, jobId: -1 });
 jobSchema.index({ ownerId: 1, createdAt: -1 });
 // Billing recovery scans interrupted settlements only.
 jobSchema.index({ billingStatus: 1, updatedAt: 1 }, { partialFilterExpression: { billingStatus: "PENDING" } });

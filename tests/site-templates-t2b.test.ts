@@ -456,6 +456,7 @@ describe("T2B publisher integration and mutation safety", () => {
   });
 
   it("does not require manually authored previews", async () => {
+    await mkdir(join(harness.directory, "previews"), { recursive: true });
     await rm(join(harness.directory, "previews"), { recursive: true });
     await expect(validateTemplateSource(harness.directory)).resolves.toBeDefined();
   });

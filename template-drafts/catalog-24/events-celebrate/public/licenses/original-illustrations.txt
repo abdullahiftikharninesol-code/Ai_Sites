@@ -1,0 +1,6 @@
+Original illustrations and source graphics
+Copyright (c) 2026 GetChatly project contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of these original illustrations and their source, to use, copy, modify, publish, distribute, sublicense, and/or sell copies, including repeated bundling in editable website-template source packages and customer websites, subject to inclusion of this notice.
+
+THE GRAPHICS ARE PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND. These illustrations depict fictional concepts and do not document actual products, people, premises, credentials, outcomes or availability. No third-party pixels or paid image generation were used. Fonts remain under their individual bundled OFL licenses.

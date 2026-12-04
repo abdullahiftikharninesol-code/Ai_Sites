@@ -29,11 +29,28 @@ const titleCase = (value: string): string =>
 const genericKey = (value: string): string =>
   value.toLocaleLowerCase().replace(/[“”"'’`.,;:!?_-]+/gu, " ").replace(/\s+/gu, " ").trim();
 
+/**
+ * Site names are plain text. Removes Markdown emphasis/code markers that wrap words — "**Nexa**",
+ * "__Nexa__", "*Nexa*", "_Nexa_", "`Nexa`" — as typed in prompts or returned by a model. Unpaired or
+ * in-word characters ("Star*Bucks", "my_site", "5*3") are kept. Applied to name fields only, never to source.
+ */
+export function stripMarkdownEmphasis(value: string): string {
+  let text = value;
+  for (let pass = 0; pass < 3; pass++) {
+    const next = text
+      .replace(/(\*\*|__)(?=[^\s*_])([^\r\n]*?[^\s*_])\1/gu, "$2")
+      .replace(/(^|[\s("'“])([*_`])(?=[^\s*_`])([^*_`\r\n]*?[^\s*_`])\2(?=$|[\s)"'”.,;:!?])/gu, "$1$3");
+    if (next === text) break;
+    text = next;
+  }
+  return text;
+}
+
 /** Returns a safe one-line display name, or undefined when the candidate is not a site identity. */
 export function validateSiteNameCandidate(value: unknown): string | undefined {
   if (typeof value !== "string" || /[\r\n\u0000-\u001f\u007f]/u.test(value)) return undefined;
-  const candidate = value.trim().replace(/[ \t]+/gu, " ").replace(/[.,;:!?]+$/gu, "");
-  if (candidate.length < 1 || candidate.length > 60 || GENERIC_NAMES.has(genericKey(candidate)))
+  const candidate = stripMarkdownEmphasis(value.trim()).trim().replace(/[ \t]+/gu, " ").replace(/[.,;:!?]+$/gu, "");
+  if (candidate.length < 1 || candidate.length > 60 || !/[\p{L}\p{N}]/u.test(candidate) || GENERIC_NAMES.has(genericKey(candidate)))
     return undefined;
   if (
     /[\\/]/u.test(candidate) || /^[A-Za-z]:/u.test(candidate) ||

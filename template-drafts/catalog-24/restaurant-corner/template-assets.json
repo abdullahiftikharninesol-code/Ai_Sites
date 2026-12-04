@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/fraunces-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/fraunces@5.3.0; https://registry.npmjs.org/@fontsource-variable/fraunces/-/fraunces-5.3.0.tgz; sha256 bceec2ef4d549efbc8df0194a8d5280b6a64c3e399244dffccd9ea1bd9ad6db7",
+      "author": "Fraunces project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/fraunces-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/fraunces-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/fraunces@5.3.0; https://registry.npmjs.org/@fontsource-variable/fraunces/-/fraunces-5.3.0.tgz; sha256 7f9d191d999336d3b9790afa72e1358e50a13b06d4f289341e92a311967a80f9",
+      "author": "Fraunces project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/fraunces-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/hanken-grotesk-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/hanken-grotesk@5.3.0; https://registry.npmjs.org/@fontsource-variable/hanken-grotesk/-/hanken-grotesk-5.3.0.tgz; sha256 bb432642d7e97d11bd8f7adbcb79dc69b772211c9b6eae5251a969496674d299",
+      "author": "Hanken Grotesk project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/hanken-grotesk-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/hanken-grotesk-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/hanken-grotesk@5.3.0; https://registry.npmjs.org/@fontsource-variable/hanken-grotesk/-/hanken-grotesk-5.3.0.tgz; sha256 e9201eddf1d41d0b62253295d869ce3cf65768f7102b797f02c7f8c876b4a9d5",
+      "author": "Hanken Grotesk project authors; copyright statement in bundled OFL notice",
+      "license": "public/licenses/hanken-grotesk-OFL.txt",
+      "redistributionAllowed": true
+    }
+  ]
+}

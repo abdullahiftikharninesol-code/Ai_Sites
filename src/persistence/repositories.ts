@@ -1,3 +1,4 @@
+import type { CacheUsage } from "../agents/cache-usage.js";
 import type {
   SiteDeployment,
   SiteJob,
@@ -5,10 +6,11 @@ import type {
   SiteVersion,
 } from "../sites/domain/entities.js";
 import type { DeploymentId, JobId, Page, SiteId, VersionId } from "../shared/types.js";
+import type { PromptHistoryReader } from "../sites/history/prompt-history.js";
 /** The durable record of what a job will be charged, written before any debit. */
-export type SiteJobChargeIntent = Pick<SiteJob,
+export type SiteJobChargeIntent = CacheUsage & Pick<SiteJob,
   "billingAttemptId" | "billingClaimedAt" | "model" | "billableInputTokens" | "billableOutputTokens" | "billableTokens" |
-  "creditsPer500Tokens" | "creditsCalculated">;
+  "creditsPer500Tokens" | "creditsCalculated" | "inputTokens" | "cachedInputTokens" | "outputTokens" | "reasoningTokens" | "totalTokens" | "cacheCreditPolicy">;
 export interface SiteProjectRepository {
   getById(id: SiteId): Promise<SiteProject | undefined>;
   getBySlug(slug: string): Promise<SiteProject | undefined>;
@@ -30,8 +32,11 @@ export interface SiteVersionRepository {
   listBySite(siteId: SiteId, cursor?: string): Promise<Page<SiteVersion>>;
 }
 export interface SiteJobRepository {
+  readonly history?: PromptHistoryReader;
   getById(id: JobId): Promise<SiteJob | undefined>;
   save(job: SiteJob): Promise<void>;
+  /** Accept a generation once, without overwriting any existing operation. */
+  claimGeneration?(job: SiteJob): Promise<boolean>;
   /**
    * Atomically moves a NOT_CHARGED job to PENDING, recording the charge intent
    * when supplied. A PENDING job is recoverable: it is settled exactly once.

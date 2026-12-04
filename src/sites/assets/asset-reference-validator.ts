@@ -17,6 +17,12 @@ const mediaAttribute = /(?:src|poster|image|backgroundImage)\s*=\s*["']([^"']+)[
 const cssUrl = /url\(\s*["']?([^"')]+)["']?\s*\)/gi;
 const cssImport = /@import\s+(?:url\(\s*)?(["']?)(https?:\/\/[^\s"')]+)\1\s*\)?[^;]*;/gi;
 const stylesheetLink = /<link\b[^>]*>/gi;
+const textAssetSource = /\.(?:[cm]?[jt]sx?|css|html?|svg|json)$/i;
+const srcSetAttribute = /\bsrcset\s*=\s*(?:\{\s*)?["']([^"']+)["']/gi;
+function responsiveReferences(content: string): string[] {
+  return [...content.matchAll(srcSetAttribute)].flatMap(match =>
+    match[1]!.split(",").map(candidate => candidate.trim().split(/\s+/, 1)[0] ?? "").filter(Boolean));
+}
 
 function invalid(diagnostic: AssetReferenceDiagnostic): never {
   throw new ApplicationError(
@@ -33,7 +39,7 @@ function checkReference(path: string, reference: string, allowed: ReadonlySet<st
   if (value.startsWith("/__sites/assets/") && !allowed.has(value)) invalid({ path, reference: value, kind: "UNKNOWN_MANAGED_ASSET" });
 }
 
-const localMediaExtension = /\.(?:png|jpe?g|webp|gif|svg|avif|ico|bmp|mp4|webm)$/i;
+const localMediaExtension = /\.(?:png|jpe?g|webp|gif|svg|avif|ico|bmp|mp4|webm|woff2?|ttf|otf)$/i;
 const scriptSource = /\.(?:[cm]?[jt]sx?)$/i;
 
 /**
@@ -68,6 +74,7 @@ export async function missingLocalAssetReferences(
   const missing: AssetReferenceDiagnostic[] = [];
   for (const entry of entries) {
     if (!(entry.path === "index.html" || entry.path.startsWith("src/"))) continue;
+    if (!textAssetSource.test(entry.path)) continue;
     const content = await execution.readFile(environmentId, entry.path);
     for (const matcher of [mediaAttribute, cssUrl]) {
       matcher.lastIndex = 0;
@@ -75,6 +82,10 @@ export async function missingLocalAssetReferences(
         const file = match[1] ? publicFileFor(entry.path, match[1]) : undefined;
         if (file && !publicFiles.has(file)) missing.push({ path: entry.path, reference: match[1]!.trim(), kind: "MISSING_LOCAL_ASSET" });
       }
+    }
+    for (const reference of responsiveReferences(content)) {
+      const file = publicFileFor(entry.path, reference);
+      if (file && !publicFiles.has(file)) missing.push({ path: entry.path, reference, kind: "MISSING_LOCAL_ASSET" });
     }
   }
   return missing;
@@ -96,6 +107,7 @@ export async function validateAssetReferences(
   const diagnostics: AssetReferenceDiagnostic[] = [];
   for (const entry of await execution.listFiles(environmentId)) {
     if (entry.type !== "FILE" || !(entry.path === "index.html" || entry.path.startsWith("src/") || entry.path.startsWith("public/"))) continue;
+    if (!textAssetSource.test(entry.path)) continue;
     const content = await execution.readFile(environmentId, entry.path);
     for (const matcher of [mediaAttribute, cssUrl, cssImport]) {
       matcher.lastIndex = 0;
@@ -113,6 +125,7 @@ export async function validateAssetReferences(
         }
       }
     }
+    for (const reference of responsiveReferences(content)) checkReference(entry.path, reference, allowed);
     stylesheetLink.lastIndex = 0;
     for (let match = stylesheetLink.exec(content); match; match = stylesheetLink.exec(content)) {
       const link = match[0];

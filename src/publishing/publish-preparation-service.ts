@@ -510,7 +510,9 @@ export class PublishPreparationService {
             ? "VERCEL_INTEGRATION_NOT_CONFIGURED"
             : error.code === "VERCEL_TOKEN_UNAVAILABLE"
               ? "VERCEL_TOKEN_UNAVAILABLE"
-              : "VERCEL_NOT_CONNECTED",
+              : error.code === "VERCEL_TOKEN_RENEWAL_UNAVAILABLE"
+                ? "VERCEL_UNAVAILABLE"
+                : "VERCEL_NOT_CONNECTED",
           error.message,
         );
       throw error;

@@ -1,3 +1,5 @@
+import { discoverCatalogTemplateKeys, validateCatalogTemplateKeys } from "./catalog-template-keys.js";
+import { templateMetadata, templateMetadataMatches } from "../domain/template-metadata.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { ApplicationError } from "../../app/errors/application-error.js";
@@ -72,6 +74,10 @@ export const APPROVED_TEMPLATE_CATEGORIES = [
     description: "Templates for clinics, healthcare practices and wellness providers.",
     sortOrder: 80,
   },
+  { categoryKey: "beauty-wellness", name: "Beauty & Wellness", description: "Templates for salons, spas, beauty studios and non-clinical wellness businesses.", sortOrder: 90 },
+  { categoryKey: "education", name: "Education", description: "Templates for schools, courses and learning communities.", sortOrder: 100 },
+  { categoryKey: "travel", name: "Travel & Hospitality", description: "Templates for accommodation, tours and travel businesses.", sortOrder: 110 },
+  { categoryKey: "events", name: "Events", description: "Templates for conferences, celebrations and event organizers.", sortOrder: 120 },
 ] as const satisfies readonly ApprovedTemplateCategoryDefinition[];
 
 export const APPROVED_TEMPLATE_KEYS = [
@@ -98,6 +104,18 @@ export const EXPECTED_CATEGORY_BY_TEMPLATE: Readonly<
   "healthcare-clinic": "healthcare",
 };
 
+/** Shared registration/publication/validation contract for one catalog manifest. */
+export function satisfiesApprovedManifestContract(templateKey: string, manifest: TemplateManifest): boolean {
+  return (
+    manifest.templateKey === templateKey &&
+    Number.isSafeInteger(manifest.version) && manifest.version >= 1 &&
+    ["draft", "active"].includes(manifest.status) &&
+    APPROVED_TEMPLATE_CATEGORIES.some(category => category.categoryKey === manifest.categoryKey) &&
+    (!Object.hasOwn(EXPECTED_CATEGORY_BY_TEMPLATE, templateKey) ||
+      manifest.categoryKey === EXPECTED_CATEGORY_BY_TEMPLATE[templateKey as keyof typeof EXPECTED_CATEGORY_BY_TEMPLATE])
+  );
+}
+
 export interface TemplateCatalogCacheInvalidator {
   invalidateTemplateCatalogCache(): Promise<void>;
 }
@@ -107,7 +125,7 @@ export interface ApprovedTemplateRegistrationSummary {
   readonly version: number;
   readonly categoryKey: string;
   readonly categoryName: string;
-  readonly status: "draft";
+  readonly status: SiteTemplate["status"];
   readonly routeCount: number;
   readonly tagCount: number;
   readonly created: boolean;
@@ -120,6 +138,8 @@ export interface ApprovedCatalogRegistrationResult {
   readonly templatesExisting: number;
   readonly conflicts: 0;
   readonly cacheInvalidated: boolean;
+  /** True when nothing was written; created flags then mean "would be created". */
+  readonly dryRun?: boolean;
   readonly categories: readonly (ApprovedTemplateCategoryDefinition & {
     readonly created: boolean;
     readonly status: "active";
@@ -160,10 +180,11 @@ const templateMatches = (
   existing.categoryId === categoryId &&
   stringsMatch(existing.tags, manifest.tags) &&
   routesMatch(existing.routes, manifest.routes) &&
-  existing.status === "draft" &&
+  templateMetadataMatches(existing, manifest) &&
+  (existing.status === "active" || (existing.status === "draft" &&
   existing.sourceObject === undefined &&
   existing.sourceSha256 === undefined &&
-  Object.keys(existing.previews).length === 0;
+  Object.keys(existing.previews).length === 0));
 
 export class ApprovedTemplateCatalogRegistrationService {
   constructor(
@@ -175,8 +196,12 @@ export class ApprovedTemplateCatalogRegistrationService {
     private readonly id: () => string = randomUUID,
   ) {}
 
-  async register(templatesRoot: string): Promise<ApprovedCatalogRegistrationResult> {
-    const manifests = await this.#loadApprovedManifests(templatesRoot);
+  /**
+   * With `dryRun`, performs every read and conflict check, then returns what
+   * would be created without any write or cache invalidation.
+   */
+  async register(templatesRoot: string, templateKeys?: readonly string[], options: { readonly dryRun?: boolean } = {}): Promise<ApprovedCatalogRegistrationResult> {
+    const manifests = await this.#loadApprovedManifests(templatesRoot, validateCatalogTemplateKeys(templateKeys ?? await discoverCatalogTemplateKeys(templatesRoot)));
     const existingCategories = new Map<string, SiteCategory>();
     const missingCategories: ApprovedTemplateCategoryDefinition[] = [];
 
@@ -210,6 +235,26 @@ export class ApprovedTemplateCatalogRegistrationService {
       existingTemplates.set(`${manifest.templateKey}:${manifest.version}`, existing);
     }
 
+    if (options.dryRun) {
+      const pending = (manifest: TemplateManifest) => !existingTemplates.has(`${manifest.templateKey}:${manifest.version}`);
+      return {
+        categoriesCreated: missingCategories.length,
+        categoriesExisting: APPROVED_TEMPLATE_CATEGORIES.length - missingCategories.length,
+        templatesCreated: manifests.filter(pending).length,
+        templatesExisting: manifests.filter(manifest => !pending(manifest)).length,
+        conflicts: 0,
+        cacheInvalidated: false,
+        dryRun: true,
+        categories: APPROVED_TEMPLATE_CATEGORIES.map(definition => ({ ...definition, created: missingCategories.includes(definition), status: "active" })),
+        templates: manifests.map(manifest => ({
+          templateKey: manifest.templateKey, version: manifest.version, categoryKey: manifest.categoryKey,
+          categoryName: APPROVED_TEMPLATE_CATEGORIES.find(category => category.categoryKey === manifest.categoryKey)?.name ?? manifest.categoryKey,
+          status: existingTemplates.get(`${manifest.templateKey}:${manifest.version}`)?.status ?? "draft",
+          routeCount: manifest.routes.length, tagCount: manifest.tags.length, created: pending(manifest),
+        })),
+      };
+    }
+
     const createdCategoryKeys = new Set<string>();
     for (const definition of missingCategories) {
       const timestamp = this.now();
@@ -238,6 +283,7 @@ export class ApprovedTemplateCatalogRegistrationService {
         );
       const timestamp = this.now();
       const template: SiteTemplate = {
+        ...templateMetadata(manifest),
         id: this.id(),
         templateKey: manifest.templateKey,
         version: manifest.version,
@@ -279,7 +325,7 @@ export class ApprovedTemplateCatalogRegistrationService {
           APPROVED_TEMPLATE_CATEGORIES.find(
             (category) => category.categoryKey === manifest.categoryKey,
           )?.name ?? manifest.categoryKey,
-        status: "draft",
+        status: existingTemplates.get(`${manifest.templateKey}:${manifest.version}`)?.status ?? "draft",
         routeCount: manifest.routes.length,
         tagCount: manifest.tags.length,
         created: createdTemplateKeys.has(`${manifest.templateKey}:${manifest.version}`),
@@ -287,9 +333,9 @@ export class ApprovedTemplateCatalogRegistrationService {
     };
   }
 
-  async #loadApprovedManifests(templatesRoot: string): Promise<readonly TemplateManifest[]> {
+  async #loadApprovedManifests(templatesRoot: string, templateKeys: readonly string[]): Promise<readonly TemplateManifest[]> {
     const manifests: TemplateManifest[] = [];
-    for (const templateKey of APPROVED_TEMPLATE_KEYS) {
+    for (const templateKey of templateKeys) {
       let manifest: TemplateManifest;
       try {
         manifest = await this.manifestLoader(join(templatesRoot, templateKey));
@@ -300,15 +346,10 @@ export class ApprovedTemplateCatalogRegistrationService {
           { cause: error },
         );
       }
-      if (
-        manifest.templateKey !== templateKey ||
-        manifest.version !== 1 ||
-        manifest.status !== "draft" ||
-        manifest.categoryKey !== EXPECTED_CATEGORY_BY_TEMPLATE[templateKey]
-      )
+      if (!satisfiesApprovedManifestContract(templateKey, manifest))
         throw new ApplicationError(
           "APPROVED_TEMPLATE_MANIFEST_INVALID",
-          `Approved manifest ${templateKey} does not match the frozen registration contract`,
+          `Approved manifest ${templateKey} does not match the catalog registration contract`,
         );
       manifests.push(manifest);
     }

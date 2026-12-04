@@ -8,6 +8,7 @@ const LOOPBACK_HOST = "127.0.0.1" as const;
 const DEFAULT_STARTUP_TIMEOUT_MS = 5_000;
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = Object.freeze({
+  ".avif": "image/avif",
   ".css": "text/css; charset=utf-8",
   ".gif": "image/gif",
   ".html": "text/html; charset=utf-8",

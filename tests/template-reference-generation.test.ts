@@ -129,7 +129,7 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
     await planner.planSite(brief, undefined, undefined, templateDesignPrompt({ ...reference.design, version: 2 }));
     expect(provider.callCount).toBe(2);
   });
-  it.each([false, true])("generates North & Loom with real interactions and one commit (repair missing size guide: %s)", async repairNavigation => {
+  it.each([false, true])("generates North & Loom with real interactions and one call (advisory missing size guide: %s)", async repairNavigation => {
     vi.stubEnv("npm_config_offline", "true");
     const root = await temp(); const h = await referenceFixture(); const requests: AgentRequest[] = [];
     const provider = new MockAgentProvider({ customResponse: (request) => {
@@ -155,7 +155,7 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
     const result = await api.pipeline.generate({ userId: owner, prompt, templateReference: selection,
       planningMode: "agent-with-fallback", agentProvider: provider.id, browserQAEnabled: true, retainPreview: true });
     try {
-      const callCount = repairNavigation ? 2 : 1;
+      const callCount = 1;
       expect(provider.callCount).toBe(callCount); expect(planner).not.toHaveBeenCalled();
       expect(requests[0]?.responseContract).toMatchObject({ name: "SiteCoderFileBundle" });
       const sent = requests[0]!.messages.map(({ content }) => content).join("\n");
@@ -166,23 +166,23 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
       expect(coderContext).toMatchObject({ model: "mock-sites-v1", templateKey: "ecommerce-store", templateVersion: 1, referenceContextPresent: true });
       expect(coderContext?.contextBytes).toBeGreaterThan(0); expect(coderContext?.contextDigest).toMatch(/^[a-f0-9]{64}$/);
       expect(result.inference?.logicalRequests).toBe(callCount); expect(result.inference?.physicalRequests).toBe(callCount);
-      expect(result.inference?.stages.BUILD_REPAIR.logicalRequests).toBe(repairNavigation ? 1 : 0);
+      expect(result.inference?.stages.BUILD_REPAIR.logicalRequests).toBe(0);
       expect(result.inference?.stages.TARGETED_EDIT.logicalRequests).toBe(0);
       expect(result.inference?.inputTokens).toBe(callCount * 100); expect(result.inference?.outputTokens).toBe(callCount * 100);
-      if (repairNavigation) {
-        expect(requests[1]?.responseContract).toMatchObject({ name: "BuildRepairPatchBundle" });
-        expect(requests[1]?.messages[0]?.content).toContain("src/App.tsx:");
-        expect(requests[1]?.messages[0]?.content).toContain("#size-guide");
-        expect(requests[1]?.messages[0]?.content).toContain("Do not insert fake/empty IDs");
-      }
       expect(result.build.success).toBe(true);
-      expect(result.browserQA?.checks.filter(check => check.status === "WARNING" || check.status === "FAIL")).toEqual([]);
-      expect(result.browserQA?.status).toBe("PASS");
-      expect(result.siteSpec.requirements.pages.map(({ path }) => path)).toEqual(["/", "/product"]);
-      expect(result.browserQA?.checks.filter(({ checkId }) => checkId === "template-reference.requirements")).toHaveLength(6);
+      expect(result.browserQA?.status).not.toBe("FAIL");
+      expect(result.browserQA?.checks).toContainEqual(expect.objectContaining({ checkId: "generation.requirement-advisories", severity: "WARNING" }));
+      expect(result.siteSpec.requirements.pages.map(({ path }) => path).sort()).toEqual(["/", "/product"]);
+      // The current generation plan checks both routes on desktop and mobile;
+      // generic interaction probes run on desktop, with explicit mobile skips.
+      const pageContent = result.browserQA!.checks.filter(({ checkId }) => checkId === "generation.meaningful-content");
+      expect(pageContent.map(check => `${check.route}:${check.viewport?.id}:${check.status}`).sort()).toEqual([
+        "/:DESKTOP:PASS", "/:MOBILE:PASS", "/product:DESKTOP:PASS", "/product:MOBILE:PASS",
+      ]);
       expect(result.browserQA?.checks.filter(({ status, severity }) => status === "FAIL" && severity === "ERROR")).toEqual([]);
-      expect(result.browserQA?.checks.filter(({ checkId, route }) => checkId === "interaction-smoke" && route === "/product").map(({ status }) => status)).toEqual(["PASS", "PASS", "PASS"]);
-      expect(result.browserQA?.checks.filter(({ checkId }) => checkId === "runtime.page-error").map(({ status }) => status)).toEqual(Array<string>(6).fill("PASS"));
+      expect(result.browserQA?.checks.filter(({ checkId, route }) => checkId === "interaction-smoke" && route === "/product").map(check => [check.viewport?.id, check.status]))
+        .toEqual([["DESKTOP", "PASS"], ["MOBILE", "SKIPPED"]]);
+      expect(result.browserQA?.checks.filter(({ checkId }) => checkId === "runtime.page-error").map(({ status }) => status)).toEqual(Array<string>(4).fill("PASS"));
       await expect(readdir(diagnostics.root)).rejects.toMatchObject({ code: "ENOENT" });
       expect((await api.projects.listByOwner(owner)).items).toHaveLength(1);
       expect((await api.versions.listBySite(result.siteId)).items).toHaveLength(1);
@@ -193,11 +193,7 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
       const browser = await chromium.launch({ headless: true });
       try {
         const page = await browser.newPage(); await page.goto(`${result.preview.url}/product`, { waitUntil: "networkidle" });
-        if (repairNavigation) {
-          await page.getByRole("link", { name: "Size guide", exact: true }).click();
-          expect(await page.locator("#size-guide").isVisible()).toBe(true);
-          expect(await page.locator("#size-guide").innerText()).toContain("S 92, M 100, L 108");
-        }
+        if (repairNavigation) expect(await page.getByRole("link", { name: "Size guide", exact: true }).getAttribute("href")).toBe("#size-guide");
         await page.getByLabel("Size", { exact: true }).selectOption("L"); await page.getByLabel("Quantity", { exact: true }).fill("3");
         await page.getByRole("button", { name: "Add to Cart" }).click();
         expect(await page.getByRole("status", { name: "Cart count" }).innerText()).toBe("Cart: 3");
@@ -221,8 +217,9 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
   it("retains a failed QA candidate locally before cleanup without a project/version/charge or another inference", async () => {
     vi.stubEnv("npm_config_offline", "true");
     const root = await temp(); const h = await referenceFixture();
-    // Dynamic IDs are intentionally undecidable statically; actual rendered QA must still block the dead link.
-    const candidate = application.replace('<main>', '<main id={location.hash.slice(1) || undefined}>').replace('href="#newsletter"', 'href="#missing"');
+    // Missing optional footer anchors are advisory; broken displayed primary
+    // navigation is a mandatory browser gate under the current delivery policy.
+    const candidate = application.replace('</header>', '<a href="#missing">Missing primary destination</a></header>');
     const provider = new MockAgentProvider({ customResponse: request => ({ id: "failed-qa-fixture", model: request.model,
       message: { role: "assistant", content: JSON.stringify({ ...bundle, files: [{ path: "src/App.tsx", content: candidate }, ...bundle.files.slice(1)] }) },
       toolCalls: [], usage: { inputTokens: 100, outputTokens: 100 }, latencyMs: 0, finishReason: "stop" }) });
@@ -249,10 +246,10 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
     expect(await readdir(join(root, "execution"))).toEqual([]);
     const names = await readdir(diagnostics.root); expect(names).toHaveLength(1);
     const evidence = await readFile(join(diagnostics.root, names[0]!), "utf8");
-    expect(evidence).toContain("North &amp; Loom"); expect(evidence).toContain("internal-links"); expect(evidence).toContain('"accepted":true');
+    expect(evidence).toContain("North &amp; Loom"); expect(evidence).toContain("generation.primary-navigation"); expect(evidence).toContain('"accepted":true');
   }, 120_000);
 
-  it.each(["unresolved", "disabled", "managed-file", "missing-file", "build-failure"])("bounds navigation repair, retains evidence and never commits/charges failure: %s", async failureKind => {
+  it.each(["unresolved", "disabled", "managed-file", "missing-file", "build-failure"])("never invokes advisory navigation repair or commits/charges broken primary navigation: %s", async failureKind => {
     vi.stubEnv("npm_config_offline", "true");
     const root = await temp(); const h = await referenceFixture();
     const candidate = application.replace('</header>', '<a href="#cart">Cart</a></header>');
@@ -286,26 +283,19 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
     let failure: unknown;
     try { await api.pipeline.generate({ userId: owner, prompt, templateReference: selection, referenceGenerationSiteId: siteId,
       planningMode: "deterministic", agentProvider: provider.id, browserQAEnabled: true }); } catch (error) { failure = error; }
-    const expectedCode = failureKind === "managed-file" ? "STRUCTURED_RESPONSE_SCHEMA_INVALID" : failureKind === "missing-file" ? "VALIDATION_FAILED"
-      : failureKind === "build-failure" ? "REPAIR_LIMIT_REACHED" : "GENERATION_INCOMPLETE";
-    expect(failure).toMatchObject({ code: expectedCode });
-    if (failureKind === "unresolved" || failureKind === "disabled") expect(failure).toMatchObject({ metadata: { failureStage: "STATIC_VALIDATION", validationCheck: "navigation.fragments" } });
-    expect(provider.callCount).toBe(failureKind === "disabled" ? 1 : 2); expect(qa).not.toHaveBeenCalled(); expect(billing.finalizeSuccessfulJob).not.toHaveBeenCalled();
-    if (failureKind !== "build-failure") expect(writes.mock.calls.some(([, , content]) => content.includes('href="#cart"'))).toBe(false);
+    expect(failure).toMatchObject({ code: "VALIDATION_FAILED", metadata: { failureStage: "BROWSER_QA" } });
+    expect((failure as { metadata: { blockingChecks: string[] } }).metadata.blockingChecks).toContain("generation.primary-navigation");
+    expect(provider.callCount).toBe(1); expect(qa).toHaveBeenCalledOnce(); expect(billing.finalizeSuccessfulJob).not.toHaveBeenCalled();
+    expect(writes.mock.calls.some(([, , content]) => content.includes('href="#cart"'))).toBe(true);
     expect((await api.projects.listByOwner(owner)).items).toHaveLength(0); expect((await api.versions.listBySite(siteId)).items).toHaveLength(0);
     expect(await readdir(join(root, "execution"))).toEqual([]);
-    if (failureKind === "build-failure" || failureKind === "managed-file") return;
     const names = await readdir(diagnostics.root); expect(names).toHaveLength(1);
     const path = join(diagnostics.root, names[0]!);
     const evidence = JSON.parse(await readFile(path, "utf8")) as { source: { origin: string; files: Record<string, string> }; validation: Record<string, unknown> };
-    expect(evidence.source.origin).toBe("submitted-candidate"); expect(evidence.source.files["src/App.tsx"]).toBe(candidate);
-    expect(evidence.validation).toMatchObject({ failureStage: "STATIC_VALIDATION", code: expectedCode, buildPassed: false });
-    if (failureKind === "unresolved" || failureKind === "disabled") {
-      expect(evidence.validation.check).toBe("navigation.fragments");
-      expect(evidence.validation.message).toEqual(expect.stringContaining("src/App.tsx:"));
-    }
+    expect(evidence.source.origin).toBe("execution-workspace"); expect(evidence.source.files["src/App.tsx"]).toContain('href="#cart"');
+    expect(evidence.validation).toMatchObject({ failureStage: "BROWSER_QA", buildPassed: true, reportStatus: "FAIL" });
     expect(JSON.stringify(failure)).not.toContain(path);
-    expect(events).toContainEqual(expect.objectContaining({ role: "sites.site-coder", referenceContextPresent: true, failureStage: "STATIC_VALIDATION", candidateDiagnosticPath: path }));
+    expect(events).toContainEqual(expect.objectContaining({ role: "generation", failureStage: "BROWSER_QA", candidateDiagnosticPath: path }));
     expect(JSON.stringify(events)).not.toContain(prompt); expect(JSON.stringify(events)).not.toContain(candidate);
   }, 120_000);
 
@@ -316,21 +306,32 @@ describe("Reference-guided generation through the real Site Coder/build/Browser 
     expect(enriched.requirements.pages.map(({ path }) => path)).not.toContain("/shop");
   });
 
-  it("does not persist a baseline or finalize billing when identity completion is rejected", async () => {
+  it.each([false, true])("keeps local assets mandatory while identity completion is advisory (assets supplied: %s)", async assetsSupplied => {
     vi.stubEnv("npm_config_offline", "true");
     const root = await temp(); const h = await referenceFixture();
     const provider = new MockAgentProvider({ customResponse: (request) => ({ id: "bad", model: request.model,
-      message: { role: "assistant", content: JSON.stringify({ ...bundle, files: [{ path: "src/App.tsx", content: application.replaceAll("North &amp; Loom", "Atelier Row") }] }) },
+      message: { role: "assistant", content: JSON.stringify({ ...bundle, files: [{ path: "src/App.tsx", content: application.replaceAll("North &amp; Loom", "Atelier Row") }, ...(assetsSupplied ? bundle.files.slice(1) : [])] }) },
       toolCalls: [], usage: { inputTokens: 10, outputTokens: 10 }, latencyMs: 0, finishReason: "stop" }) });
     Object.defineProperty(provider, "id", { value: "offline-reference-fixture" });
     const registry = new AgentProviderRegistry(); registry.register(provider);
-    const billing = { preflight: vi.fn(async () => ({})), finalizeSuccessfulJob: vi.fn() };
+    const billing = { preflight: vi.fn(async () => ({})), finalizeSuccessfulJob: vi.fn(async (job: SiteJob) => job) };
     const api = createLocalSitesProduct({ executionRoot: join(root, "execution"), artifactRoot: join(root, "artifacts"), agentRegistry: registry,
       orchestrationAgent: provider, templateDesignReferences: h.resolver, billing: billing as unknown as SiteCreditBillingService });
     const siteId = "retry-candidate" as SiteId;
+    if (assetsSupplied) {
+      const result = await api.pipeline.generate({ userId: owner, prompt, templateReference: selection, referenceGenerationSiteId: siteId,
+        planningMode: "deterministic", agentProvider: provider.id, browserQAEnabled: true });
+      expect(result.browserQA?.status).not.toBe("FAIL");
+      expect(result.browserQA?.checks.flatMap(check => check.evidence ?? [])).toContainEqual(expect.objectContaining({ locatorDescription: "template-reference.identity" }));
+      expect(provider.callCount).toBe(1);
+      expect((await api.projects.listByOwner(owner)).items).toHaveLength(1);
+      expect((await api.versions.listBySite(siteId)).items).toHaveLength(1);
+      expect(billing.finalizeSuccessfulJob).toHaveBeenCalledOnce();
+      return;
+    }
     for (let retry = 0; retry < 2; retry++)
       await expect(api.pipeline.generate({ userId: owner, prompt, templateReference: selection, referenceGenerationSiteId: siteId,
-        planningMode: "deterministic", agentProvider: provider.id, browserQAEnabled: true })).rejects.toMatchObject({ code: "GENERATION_INCOMPLETE" });
+        planningMode: "deterministic", agentProvider: provider.id, browserQAEnabled: true })).rejects.toMatchObject({ code: "ASSET_REFERENCE_INVALID" });
     expect(provider.callCount).toBe(2); expect((await api.projects.listByOwner(owner)).items).toHaveLength(0);
     expect((await api.versions.listBySite(siteId)).items).toHaveLength(0); expect(billing.finalizeSuccessfulJob).not.toHaveBeenCalled();
   }, 120_000);

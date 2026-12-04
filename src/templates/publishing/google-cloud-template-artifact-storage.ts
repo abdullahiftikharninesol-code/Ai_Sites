@@ -1,4 +1,5 @@
 import { CRC32C, Storage } from "@google-cloud/storage";
+import { ApplicationError } from "../../app/errors/application-error.js";
 import type {
   ComparableTemplateArtifactStorage,
   TemplateArtifactStorage,
@@ -13,27 +14,53 @@ export class GoogleCloudTemplateArtifactStorage
   implements TemplateArtifactStorage, ComparableTemplateArtifactStorage
 {
   readonly bucketName: string;
+  readonly sourceBucketName: string;
 
   constructor(
     bucketName: string,
     private readonly storage = new Storage(),
+    options: { readonly sourceBucketName?: string | undefined } = {},
   ) {
     const normalized = bucketName.trim();
     if (!normalized) throw new Error("SITES_TEMPLATE_GCS_BUCKET is required");
     this.bucketName = normalized;
+    this.sourceBucketName = options.sourceBucketName?.trim() || normalized;
+  }
+
+  /** Read-only attestation, never a policy change. An unknown/inherited policy fails closed. */
+  async assertSourcePrivacy(): Promise<void> {
+    if (this.sourceBucketName === this.bucketName)
+      throw new ApplicationError("PROVIDER_CONFIGURATION_ERROR",
+        "SITES_TEMPLATE_SOURCE_GCS_BUCKET must name a dedicated source bucket distinct from public template previews");
+    try {
+      const [metadata] = await this.storage.bucket(this.sourceBucketName).getMetadata();
+      if (metadata.iamConfiguration?.publicAccessPrevention !== "enforced" ||
+        metadata.iamConfiguration?.uniformBucketLevelAccess?.enabled !== true)
+        throw new Error("Source storage policy is not explicitly protected");
+    } catch (cause) {
+      throw new ApplicationError("PROVIDER_CONFIGURATION_ERROR",
+        "Template source storage requires verified uniform bucket-level access and enforced public access prevention", { cause });
+    }
+  }
+
+  #bucketFor(object: string): string {
+    const match = /^sites\/templates\/[a-z0-9][a-z0-9-]{0,119}\/v[1-9][0-9]*\/(source\/template\.zip|previews\/(?:desktop|tablet|mobile)\.webp)$/.exec(object);
+    if (!match) throw new ApplicationError("VALIDATION_FAILED", "Invalid template artifact object path");
+    return match[1] === "source/template.zip" ? this.sourceBucketName : this.bucketName;
   }
 
   async objectExists(object: string): Promise<boolean> {
-    const [exists] = await this.storage.bucket(this.bucketName).file(object).exists();
+    const [exists] = await this.storage.bucket(this.#bucketFor(object)).file(object).exists();
     return exists;
   }
 
   async readObject(object: string): Promise<Uint8Array | undefined> {
+    const bucket = this.#bucketFor(object);
     try {
       // The SDK's streaming teeny-request -> pipeline transport installs eleven
       // listeners on its PassThrough under Node 24. Buffer through the same ADC
       // client instead; retain CRC32C here and catalog SHA-256 at the caller.
-      const url = `${this.storage.apiEndpoint.replace(/\/$/, "")}/storage/v1/b/${encodeURIComponent(this.bucketName)}/o/${encodeURIComponent(object)}?alt=media`;
+      const url = `${this.storage.apiEndpoint.replace(/\/$/, "")}/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(object)}?alt=media`;
       const response = await this.storage.authClient.request<ArrayBuffer>({
         url, method: "GET", responseType: "arraybuffer", headers: { "Accept-Encoding": "identity" },
       });
@@ -56,15 +83,18 @@ export class GoogleCloudTemplateArtifactStorage
   }
 
   async putObject(write: TemplateArtifactWrite): Promise<void> {
-    await this.storage.bucket(this.bucketName).file(write.object).save(write.bytes, {
+    const bucket = this.#bucketFor(write.object);
+    const source = write.object.endsWith("/source/template.zip");
+    if (source) await this.assertSourcePrivacy();
+    await this.storage.bucket(bucket).file(write.object).save(write.bytes, {
       resumable: false,
       validation: "crc32c",
-      metadata: { contentType: write.contentType },
+      metadata: { contentType: write.contentType, ...(source ? { cacheControl: "private, no-store, max-age=0" } : {}) },
       preconditionOpts: { ifGenerationMatch: 0 },
     });
   }
 
   async deleteObject(object: string): Promise<void> {
-    await this.storage.bucket(this.bucketName).file(object).delete();
+    await this.storage.bucket(this.#bucketFor(object)).file(object).delete();
   }
 }

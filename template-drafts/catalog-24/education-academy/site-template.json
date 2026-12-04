@@ -1,0 +1,88 @@
+{
+  "templateKey": "education-academy",
+  "version": 1,
+  "name": "Academy",
+  "description": "A practical online-learning template for course providers, with a course catalog, a demonstration lesson workspace and saved lesson progress.",
+  "categoryKey": "education",
+  "subcategory": {
+    "key": "online-courses",
+    "name": "Online courses"
+  },
+  "displayOrder": 190,
+  "tags": [
+    "education",
+    "courses",
+    "online-learning",
+    "lessons",
+    "academy",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "learning",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Sora with Ibm Plex Sans; self-hosted WOFF2",
+    "palette": [
+      "#faf9ef",
+      "#192b37",
+      "#edca4c"
+    ],
+    "hero": "course-workbench collage",
+    "navigation": "learning sidebar",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "curriculum and practice",
+      "Find a course",
+      "Your learning space",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/courses",
+      "label": "Find a course"
+    },
+    {
+      "path": "/learn",
+      "label": "Your learning space"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

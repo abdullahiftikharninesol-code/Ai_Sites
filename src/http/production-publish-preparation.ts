@@ -11,9 +11,9 @@ import { LocalExecutionProvider } from "../execution/local/local-execution.provi
 import { loadLocalExecutionConfig } from "../execution/local/local-execution.config.js";
 import { VercelProjectProvider, type PublishedProjectPin } from "../integrations/vercel/vercel-project-provider.js";
 import { MongoVercelProjectLinkRepository, type VercelProjectLinkRepository } from "../integrations/vercel/vercel-project-link-repository.js";
-import { createVercelProjectsClient, type VercelProjectsClient } from "../integrations/vercel/vercel-projects-client.js";
+import { VercelApiError, createVercelProjectsClient, type VercelAuth, type VercelProjectsClient } from "../integrations/vercel/vercel-projects-client.js";
 import { createVercelAccountVerifier, type VercelAccountVerifier } from "../integrations/vercel/vercel-account-verifier.js";
-import type { VercelCredentials } from "../integrations/vercel/vercel-connection-service.js";
+import { VercelIntegrationError, vercelConnectionKey, type VercelCredentialOptions, type VercelCredentials } from "../integrations/vercel/vercel-connection-service.js";
 import type { SiteId } from "../shared/types.js";
 import { preparationDirectory, productionPreparationArtifacts } from "./production-preparation-storage.js";
 import type { ProductionRoute } from "./production-http-routes.js";
@@ -27,7 +27,7 @@ export interface ProductionPreparationDependencies {
   readonly versions?: PublishPreparationServiceOptions["versions"];
   readonly artifacts?: PublishPreparationServiceOptions["artifacts"];
   readonly builder?: PublishPreparationServiceOptions["builder"];
-  readonly credentials?: (ownerId: string) => Promise<VercelCredentials>;
+  readonly credentials?: (ownerId: string, options?: VercelCredentialOptions) => Promise<VercelCredentials>;
   readonly verifier?: VercelAccountVerifier;
   readonly projectLinks?: VercelProjectLinkRepository & { ready?(): Promise<void> };
   readonly projectClient?: VercelProjectsClient;
@@ -65,10 +65,11 @@ export function productionPublishPreparation(connection: Connection, accounts: R
   const pending = new Set<Promise<void>>();
   let publishingProjectProvider: PublishPreparationServiceOptions["projectProvider"];
   let preparationRepository: PublishPreparationServiceOptions["repository"];
-  const same = (a: VercelCredentials, b: VercelCredentials) => a.ownerId === b.ownerId && a.configurationId === b.configurationId && a.vercelUserId === b.vercelUserId && a.teamId === b.teamId && a.accessToken === b.accessToken;
-  const credentials = async (ownerId: string) => {
+  // The same connection authorization (owner, installation, account, generation); a renewed token is not a change.
+  const same = (a: VercelCredentials, b: VercelCredentials) => vercelConnectionKey(a) === vercelConnectionKey(b);
+  const credentials = async (ownerId: string, options?: VercelCredentialOptions) => {
     if (stopping) throw interrupted();
-    const initial = await rawCredentials(ownerId);
+    const initial = await (options ? rawCredentials(ownerId, options) : rawCredentials(ownerId));
     if (initial.ownerId !== ownerId) throw mismatch();
     const verification = await verifier.verify({ auth: initial, configurationId: initial.configurationId, accountId: initial.teamId ?? initial.vercelUserId, now: new Date() });
     if (verification.state !== "OK") {
@@ -98,11 +99,36 @@ export function productionPublishPreparation(connection: Connection, accounts: R
       projectProvider = { ensureProject: async (ownerId, siteId) => {
         const expected = await rawCredentials(ownerId);
         if (expected.ownerId !== ownerId) throw mismatch();
-        const check = async () => { if (stopping) throw interrupted(); if (!same(expected, await rawCredentials(ownerId))) throw mismatch(); };
+        /** The pinned connection's current credentials (token renewed when due, or after `rejected` got a 401). */
+        const current = async (rejected?: string) => {
+          if (stopping) throw interrupted();
+          const next = await (rejected ? rawCredentials(ownerId, { rejectedAccessToken: rejected }) : rawCredentials(ownerId));
+          if (!same(expected, next)) throw mismatch();
+          return next;
+        };
+        const check = async () => { await current(); };
         const guarded = <T>(call: () => Promise<T>) => (async () => { await check(); const result = await call(); await check(); return result; })();
+        /** Sends with the current token; after a 401 (Vercel did not act), retries once with a renewed one. */
+        const authorized = <T>(auth: VercelAuth, call: (auth: VercelAuth) => Promise<T>) => (async () => {
+          const token = (await current()).accessToken;
+          let result: T;
+          try {
+            result = await call({ ...auth, accessToken: token });
+          } catch (error) {
+            if (!(error instanceof VercelApiError) || error.status !== 401) throw error;
+            // A renewal outage keeps Vercel's definite 401 as the answer.
+            const renewed = (await current(token).catch((cause: unknown) => {
+              throw cause instanceof VercelIntegrationError && cause.code === "VERCEL_TOKEN_RENEWAL_UNAVAILABLE" ? error : cause;
+            })).accessToken;
+            if (renewed === token) throw error;
+            result = await call({ ...auth, accessToken: renewed });
+          }
+          await check();
+          return result;
+        })();
         const api: VercelProjectsClient = {
-          getConfiguration: (auth, id) => guarded(() => client.getConfiguration(auth, id)), findProject: (auth, id) => guarded(() => client.findProject(auth, id)),
-          createProject: (auth, input) => guarded(() => client.createProject(auth, input)), getAccountName: auth => guarded(() => client.getAccountName(auth)),
+          getConfiguration: (auth, id) => authorized(auth, fresh => client.getConfiguration(fresh, id)), findProject: (auth, id) => authorized(auth, fresh => client.findProject(fresh, id)),
+          createProject: (auth, input) => authorized(auth, fresh => client.createProject(fresh, input)), getAccountName: auth => authorized(auth, fresh => client.getAccountName(fresh)),
         };
         const guardedLinks: VercelProjectLinkRepository = { find: id => links.find(id), claimCreation: input => guarded(() => links.claimCreation(input)),
           completeLink: (...args) => guarded(() => links.completeLink(...args)), releaseLease: (...args) => links.releaseLease(...args), markStale: (...args) => guarded(() => links.markStale(...args)) };
@@ -113,7 +139,7 @@ export function productionPublishPreparation(connection: Connection, accounts: R
           if (typeof row.projectId !== "string" || !row.projectId || typeof row.accountId !== "string" || !row.accountId) throw unavailable();
           return { projectId: row.projectId, accountId: row.accountId };
         };
-        return new VercelProjectProvider({ credentials: async () => { await check(); return expected; } }, guardedLinks, api, () => new Date(), pinned).ensureProject(ownerId, siteId);
+        return new VercelProjectProvider({ credentials: () => current() }, guardedLinks, api, () => new Date(), pinned).ensureProject(ownerId, siteId);
       } };
     }
     publishingProjectProvider = projectProvider;

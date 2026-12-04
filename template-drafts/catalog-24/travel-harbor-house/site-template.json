@@ -1,0 +1,88 @@
+{
+  "templateKey": "travel-harbor-house",
+  "version": 1,
+  "name": "Harbor House",
+  "description": "A coastal guesthouse and boutique-stay template with a nautical identity, room details and a validated stay-estimate request.",
+  "categoryKey": "travel",
+  "subcategory": {
+    "key": "boutique-stay",
+    "name": "Guesthouse & boutique stay"
+  },
+  "displayOrder": 220,
+  "tags": [
+    "travel",
+    "hospitality",
+    "guesthouse",
+    "hotel",
+    "rooms",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "stay",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Cormorant Garamond with Dm Sans; self-hosted WOFF2",
+    "palette": [
+      "#f7f4e8",
+      "#163449",
+      "#bad6d7"
+    ],
+    "hero": "horizon panorama",
+    "navigation": "wide nautical navigation",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "stay details and house rhythm",
+      "Rooms & spaces",
+      "Plan your stay",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/rooms",
+      "label": "Rooms & spaces"
+    },
+    {
+      "path": "/stay",
+      "label": "Plan your stay"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

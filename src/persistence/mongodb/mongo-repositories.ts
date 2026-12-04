@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { CACHE_NUMBER_FIELDS, CACHE_STRING_FIELDS, reportedCacheUsage } from "../../agents/cache-usage.js";
+import type { ClientSession } from "mongoose";
 import { ApplicationError } from "../../app/errors/application-error.js";
 import type { ArtifactStore } from "../artifact-store.js";
 import type {
@@ -14,7 +16,10 @@ import type {
   SiteVersionRepository,
 } from "../repositories.js";
 import type { SiteVersionCommitOptions, SiteVersionCommitter, UnnumberedSiteVersion } from "../version-committer.js";
+import type { VersionArtifactPruner } from "../version-retention.js";
 import type { MongoModels, MongoSiteJobRecord, MongoSiteProjectRecord } from "./mongo-models.js";
+import { mongoPromptHistory } from "./mongo-prompt-history.js";
+import { SiteSourceSnapshotService } from "../../sites/generation/source-snapshot.js";
 
 interface LegacyMongoCurrentFile {
   readonly path: string;
@@ -172,6 +177,7 @@ export class MongoSiteVersionRepository implements SiteVersionRepository {
       siteId: record._id as SiteId,
       versionNumber: previous.versionNumber,
       sourceArtifactRef: previous.sourceArtifactRef,
+      ...(previous.sourceStorage ? { sourceSha256: previous.sourceStorage.sha256 } : {}),
       ...(previous.sourceManifestRef ? { sourceManifestRef: previous.sourceManifestRef } : {}),
       buildStatus: "SUCCEEDED",
       browserQAStatus: "PASSED",
@@ -195,7 +201,7 @@ export class MongoSiteVersionRepository implements SiteVersionRepository {
   }
 
   async #current(record: MongoSiteProjectRecord): Promise<SiteVersion> {
-    const snapshot = await readSnapshot(this.artifacts, sourceArtifactRefFrom(record));
+    const snapshot = await readSnapshot(this.artifacts, sourceArtifactRefFrom(record), record.sourceStorage?.sha256);
     const cached = this.state.versions.get(record._id as SiteId);
     if (cached?.id === versionIdFor(record._id, record.versionNumber)) return cloneVersion(cached);
     return {
@@ -212,6 +218,8 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
     private readonly models: MongoModels,
     private readonly artifacts: ArtifactStore,
     private readonly state = new MongoRuntimeState(),
+    /** Optional rolling retention of version files; metadata already keeps current + previous. */
+    private readonly pruner?: VersionArtifactPruner,
   ) {}
 
   async commit(
@@ -225,13 +233,25 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
         throw new ApplicationError("VERSION_NOT_FOUND", "Version does not belong to this project");
       if (draft.buildStatus !== "SUCCEEDED" || draft.browserQAStatus === "FAILED")
         throw new ApplicationError("VALIDATION_FAILED", "Only successful candidates can be committed");
-      const snapshot = await readSnapshot(this.artifacts, draft.sourceArtifactRef);
+      const receipt = await this.artifacts.getMetadata?.(draft.sourceArtifactRef);
+      if (receipt?.storageProvider === "gcs" && (!draft.sourceArtifactRef.startsWith(`sites/${project.id}/versions/`) ||
+        !draft.sourceArtifactRef.endsWith("/source/source.json") || draft.sourceManifestRef && draft.sourceManifestRef !== draft.sourceArtifactRef.replace(/source\.json$/, "manifest.json")))
+        throw new ApplicationError("VERSION_NOT_FOUND", "Source artifact does not belong to this project");
+      const snapshot = await readSnapshot(this.artifacts, draft.sourceArtifactRef, receipt?.sha256);
+      if (receipt?.storageProvider === "gcs") await new SiteSourceSnapshotService(this.artifacts).verify(draft.sourceArtifactRef);
       const sourceManifestRef = await ensureLocalManifest(
         this.artifacts, draft.sourceArtifactRef, draft.sourceManifestRef, snapshot,
       );
+      if (receipt?.storageProvider === "gcs") {
+        const manifest = await this.artifacts.get(sourceManifestRef);
+        if (!manifest || createHash("sha256").update(manifest).digest("hex") !== createHash("sha256").update(JSON.stringify(snapshot.manifest)).digest("hex"))
+          throw new ApplicationError("ARTIFACT_INTEGRITY_FAILED", "Source manifest does not match the committed snapshot");
+      }
       const current = await this.models.projects.findById(project.id).lean().exec();
       if (!current || current.ownerId !== project.ownerId)
         throw new ApplicationError("SITE_NOT_FOUND", "Site project was not found");
+      if (current.sourceStorage && receipt?.storageProvider !== "gcs")
+        throw new ApplicationError("PROVIDER_CONFIGURATION_ERROR", "A durable project cannot fall back to local source storage");
       const versionNumber = current.versionNumber + 1;
       if (
         (expectedNumber !== undefined && expectedNumber !== versionNumber) ||
@@ -252,6 +272,11 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
         lastOperation: operation,
         updatedAt: new Date(),
       };
+      if (receipt?.storageProvider === "gcs") {
+        if (!receipt.storageBucket || !receipt.storageKey || !receipt.generation || !receipt.sha256)
+          throw new ApplicationError("ARTIFACT_INTEGRITY_FAILED", "Durable source receipt is incomplete");
+        set.sourceStorage = { provider: "gcs", bucket: receipt.storageBucket, object: receipt.storageKey, generation: receipt.generation, sha256: receipt.sha256 };
+      }
       // Retain the replaced verified version in the same compare-and-swap, so a
       // one-step rollback never depends on a separate (non-atomic) write.
       if (current.versionNumber > 0)
@@ -259,6 +284,7 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
           versionNumber: current.versionNumber,
           sourceArtifactRef: sourceArtifactRefFrom(current),
           sourceManifestRef: sourceManifestRefFrom(current),
+          ...(current.sourceStorage ? { sourceStorage: current.sourceStorage } : {}),
           updatedAt: current.updatedAt,
         };
       const update: Record<string, unknown> = { $set: set };
@@ -269,11 +295,25 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
       }
       // Publish the validated candidate with one document-level compare-and-swap.
       // Never read/write/backfill historical records or initialize their indexes.
-      const updated = await this.models.projects.findOneAndUpdate(
+      const publish = (session?: ClientSession) => this.models.projects.findOneAndUpdate(
         { _id: project.id, ownerId: project.ownerId, versionNumber: current.versionNumber },
         update,
-        { returnDocument: "after" },
+        { returnDocument: "after", ...(session ? { session } : {}) },
       ).lean().exec();
+      const intent = options.billingJob ?? options.generationJob;
+      let updated: MongoSiteProjectRecord | null = null;
+      if (intent?.billingStatus === "PENDING") {
+        if ((intent.operation === "GENERATE" ? versionNumber !== 1 : versionNumber < 2) || intent.siteId !== project.id || intent.userId !== project.ownerId || intent.status !== "SUCCEEDED" || !intent.websiteGenerated)
+          throw new ApplicationError("PERSISTENCE_TRANSACTION_FAILED", "Invalid generation usage commit");
+        const session = await this.models.projects.db.startSession();
+        try {
+          await session.withTransaction(async () => {
+            updated = await publish(session);
+            if (!updated) throw new ApplicationError("PERSISTENCE_TRANSACTION_FAILED", "Generation changed while saving");
+            await new MongoSiteJobRepository(this.models).save(intent, session);
+          }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" }, readPreference: "primary" });
+        } finally { await session.endSession(); }
+      } else updated = await publish();
       if (!updated)
         throw new ApplicationError(
           "PERSISTENCE_TRANSACTION_FAILED",
@@ -282,9 +322,18 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
       // The parent is exactly the version retained as previousVersion above.
       const version: SiteVersion = {
         ...draft, id: versionIdFor(project.id, versionNumber), versionNumber, sourceManifestRef,
+        ...(receipt?.storageProvider === "gcs" ? { sourceSha256: receipt.sha256 } : {}),
         ...(current.versionNumber > 0 ? { parentVersionId: versionIdFor(project.id, current.versionNumber) } : {}),
       };
       this.state.versions.set(project.id, cloneVersion(version));
+      // Only after the compare-and-swap succeeded: the version that left the
+      // retained pair (current + previous) may now lose its files. Never fails the save.
+      if (this.pruner && current.previousVersion)
+        await this.pruner.pruneDropped({
+          siteId: project.id,
+          droppedSourceRef: current.previousVersion.sourceArtifactRef,
+          retainedSourceRefs: [draft.sourceArtifactRef, sourceArtifactRefFrom(current)],
+        }).catch(() => undefined);
       return version;
     } catch (cause) {
       if (cause instanceof ApplicationError) throw cause;
@@ -297,13 +346,14 @@ export class MongoSiteVersionCommitter implements SiteVersionCommitter {
 
 export class MongoSiteJobRepository implements SiteJobRepository {
   constructor(private readonly models: MongoModels) {}
+  get history() { return mongoPromptHistory(this.models.jobs.db); }
 
   async getById(id: JobId) {
     const record = await this.models.jobs.findOne({ jobId: id }).lean().exec();
     return record ? jobFrom(record) : undefined;
   }
 
-  async save(job: SiteJob) {
+  async save(job: SiteJob, session?: ClientSession) {
     try {
       const set: Record<string, unknown> = {
         projectId: job.siteId,
@@ -325,6 +375,9 @@ export class MongoSiteJobRepository implements SiteJobRepository {
         "model",
         "inputTokens",
         "cachedInputTokens",
+        ...CACHE_NUMBER_FIELDS,
+        ...CACHE_STRING_FIELDS,
+        "cacheCreditPolicy",
         "outputTokens",
         "reasoningTokens",
         "totalTokens",
@@ -349,20 +402,43 @@ export class MongoSiteJobRepository implements SiteJobRepository {
       }
       await this.models.jobs
         .updateOne(
-          { jobId: job.id },
+          { jobId: job.id, ...(job.billingStatus !== "CHARGED" ? {
+            billingStatus: { $nin: job.billingStatus === "NOT_CHARGED" ? ["PENDING", "CHARGED"] : ["CHARGED"] },
+          } : {}) },
           {
             $set: set,
-            $setOnInsert: { jobId: job.id, createdAt: job.createdAt },
+            // The submitted prompt is recorded once, with the job, and never rewritten by later status or billing saves.
+            $setOnInsert: {
+              jobId: job.id,
+              createdAt: job.createdAt,
+              ...(job.prompt !== undefined ? { prompt: job.prompt } : {}),
+              ...(job.attachmentCount !== undefined ? { attachmentCount: job.attachmentCount } : {}),
+              ...(job.generationRequestId ? { generationRequestId: job.generationRequestId, generationFingerprint: job.generationFingerprint } : {}),
+            },
             ...(Object.keys(unset).length ? { $unset: unset } : {}),
           },
-          { upsert: true },
+          { upsert: true, ...(session ? { session } : {}) },
         )
         .exec();
     } catch (cause) {
+      if (!session) {
+        const current = await this.getById(job.id).catch(() => undefined);
+        if (current?.billingStatus === "CHARGED" || current?.billingStatus === "PENDING" && job.billingStatus === "NOT_CHARGED") return;
+      }
       writeError("Unable to save site job", cause);
     }
   }
 
+  async claimGeneration(job: SiteJob) {
+    const result = await this.models.jobs.updateOne({ jobId: job.id }, { $setOnInsert: {
+      jobId: job.id, projectId: job.siteId, ownerId: job.userId, operation: "GENERATE", prompt: job.prompt,
+      provider: job.provider, status: "QUEUED", stage: "QUEUED", billingStatus: "NOT_CHARGED",
+      generationRequestId: job.generationRequestId, generationFingerprint: job.generationFingerprint,
+      logicalCalls: 0, physicalRequests: 0, retries: 0, modelOutputReceived: false, websiteGenerated: false,
+      createdAt: job.createdAt, updatedAt: job.updatedAt,
+    } }, { upsert: true }).exec();
+    return result.upsertedCount === 1;
+  }
   async claimBilling(id: JobId, intent?: SiteJobChargeIntent) {
     try {
       const recorded = Object.fromEntries(Object.entries(intent ?? {}).filter(([, value]) => value !== undefined));
@@ -489,10 +565,16 @@ const parseVersionId = (
 };
 
 const jobFrom = (record: MongoSiteJobRecord): SiteJob => ({
+  ...reportedCacheUsage(record),
+  ...(record.cacheCreditPolicy ? { cacheCreditPolicy: record.cacheCreditPolicy } : {}),
   id: record.jobId as JobId,
   siteId: record.projectId as SiteId,
   userId: record.ownerId as UserId,
   operation: record.operation,
+  ...(record.prompt !== undefined ? { prompt: record.prompt } : {}),
+  ...(record.attachmentCount !== undefined ? { attachmentCount: record.attachmentCount } : {}),
+  ...(record.generationRequestId ? { generationRequestId: record.generationRequestId } : {}),
+  ...(record.generationFingerprint ? { generationFingerprint: record.generationFingerprint } : {}),
   status: record.status as SiteJob["status"],
   stage: record.stage,
   provider: record.provider,
@@ -537,6 +619,7 @@ const jobFrom = (record: MongoSiteJobRecord): SiteJob => ({
 const readSnapshot = async (
   artifacts: ArtifactStore,
   artifactRef: string,
+  expectedSha256?: string,
 ): Promise<SiteSourceSnapshot> => {
   const data = await artifacts.get(artifactRef);
   if (!data)
@@ -544,6 +627,8 @@ const readSnapshot = async (
       "ARTIFACT_NOT_FOUND",
       `Source artifact was not found: ${artifactRef}`,
     );
+  if (expectedSha256 && createHash("sha256").update(data).digest("hex") !== expectedSha256)
+    throw new ApplicationError("ARTIFACT_INTEGRITY_FAILED", "Source snapshot does not match its durable receipt");
   try {
     const snapshot = JSON.parse(Buffer.from(data).toString("utf8")) as SiteSourceSnapshot;
     if (!snapshot?.manifest?.files || !snapshot.files)
@@ -605,6 +690,7 @@ export const versionFrom = (record: MongoSiteProjectRecord): SiteVersion => ({
     ? { parentVersionId: versionIdFor(record._id, record.versionNumber - 1) }
     : {}),
   sourceArtifactRef: sourceArtifactRefFrom(record),
+  ...(record.sourceStorage ? { sourceSha256: record.sourceStorage.sha256 } : {}),
   sourceManifestRef: sourceManifestRefFrom(record),
   buildStatus: "SUCCEEDED",
   browserQAStatus: "PASSED",

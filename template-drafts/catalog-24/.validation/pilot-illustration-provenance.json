@@ -1,0 +1,236 @@
+[
+  {
+    "template": "restaurant-maison",
+    "id": "M01-A",
+    "path": "public/images/maison-hero-1920.svg",
+    "sha256": "d6f5d07599d43d2cd963dac299227373110e3caf7700cecd6775c3e63e480fee"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M01-N",
+    "path": "public/images/maison-hero-900.svg",
+    "sha256": "e242fc380dce70c40fd2d4885e8292bdf75122982e9b8baa30ff68f75f2482d5"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M02-A",
+    "path": "public/images/dining-room-1600.svg",
+    "sha256": "63c7e5fee1680661af7b0d200e55c96bed128314d5bb7fb308ec9726eb12f889"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M02-N",
+    "path": "public/images/dining-room-800.svg",
+    "sha256": "c5ae0c59d14d694101a7466a357368140a91d9de27328743ee1a48f26ffdbb3f"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M03-A",
+    "path": "public/images/private-salon-1600.svg",
+    "sha256": "c3f7f5f6936e364f8f02c76bfb3b74b6cbebf9617f1ea3762edf3314b46bdb4d"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M03-N",
+    "path": "public/images/private-salon-800.svg",
+    "sha256": "fd2da6dfd47d4b6cec4d7721fa5ce48de7684a3a9abf0434615c19d3fee908ca"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M04-A",
+    "path": "public/images/wine-pairing-1000.svg",
+    "sha256": "0bcb34453a8c51d79f9b4dbcae492b7ce349885d0da28a44112597db1edbf953"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M04-S",
+    "path": "public/images/wine-pairing-560.svg",
+    "sha256": "3e593fd9c79dc9322380a516c6ca813dfd7191d3c70586eb3938b379ae9845db"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M05-A",
+    "path": "public/images/kitchen-pass-1000.svg",
+    "sha256": "c5101e836081a98a80332fc4741dc539e2c47eea224637ea41a59df0240f5a9c"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M05-S",
+    "path": "public/images/kitchen-pass-560.svg",
+    "sha256": "7da9f397c623ff007e0fab129b7f2806c1a361a9a2ef94fe9d19a23d01a459f9"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M06-A",
+    "path": "public/images/course-oyster-1000.svg",
+    "sha256": "586ad8ff1b88655194d42efdba736165518e2410115e34a072bcf78494ff374a"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M06-S",
+    "path": "public/images/course-oyster-560.svg",
+    "sha256": "4a88de1b8c9f63453a0e6ace6bfbc72262266d90edbd985ec9d1c4c84e70a6a6"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M07-A",
+    "path": "public/images/course-garden-1000.svg",
+    "sha256": "1b404e91207475bfc6a2be96a388300dfa2dea84730c26a8f8f21efdbc0987ff"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M07-S",
+    "path": "public/images/course-garden-560.svg",
+    "sha256": "f226049989bd5c59a6f76d18d6db80dab624702e21e95b8853f6c226260c00bb"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M08-A",
+    "path": "public/images/course-scallop-1000.svg",
+    "sha256": "ec7dde8f607e7a261563061a620fdec077a674c44d790cb40ccb5dc0aa73ceba"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M08-S",
+    "path": "public/images/course-scallop-560.svg",
+    "sha256": "cf1bf04c8258f35aa9b686cf8839f5ea683bbde0a0c6fcb027a1f235921175a5"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M09-A",
+    "path": "public/images/course-turbot-1000.svg",
+    "sha256": "8ba2d41d215cd8e0f1b5f6662c3acb16fadea83ac34c14b36ae0004b429d2ae8"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M09-S",
+    "path": "public/images/course-turbot-560.svg",
+    "sha256": "f3606f923cf4cf037b949857239a18e40b443b0dd509a1385fb0a819207c84a6"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M10-A",
+    "path": "public/images/course-lamb-1000.svg",
+    "sha256": "0fac06f5fe58ab465e2619a00a31f7be2d83db947c1bfbbf1bee88434e62f7e3"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M10-S",
+    "path": "public/images/course-lamb-560.svg",
+    "sha256": "c9f31cbbfa3097c8be432bb2b7938a68a70fd958e57bad7d73098d35d80359fb"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M11-A",
+    "path": "public/images/course-dessert-1000.svg",
+    "sha256": "a2749772ec3a2220299dc9ef90a65e0dc47e2b5d328f9b2afc0f33bebfeb485b"
+  },
+  {
+    "template": "restaurant-maison",
+    "id": "M11-S",
+    "path": "public/images/course-dessert-560.svg",
+    "sha256": "e78a48753b59f98ac42f8d6911b3203f75e7ff51994368220fc5722ef4a20e0c"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B01-A",
+    "path": "public/images/hero-reception-1000.svg",
+    "sha256": "b94291412f4fbbba4b8d10e81c492e7c8a3cf7d79ebc12433e9f732891062d26"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B01-S",
+    "path": "public/images/hero-reception-600.svg",
+    "sha256": "38b361caf886530394f35ab2218d4e0978db25e9c5e4dba1fd29a2f99c0a33bc"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B02-A",
+    "path": "public/images/treatment-room-1200.svg",
+    "sha256": "6688fc1a6c00031b4529e6fdc105c9d5b6750c550d88015e95b855d74ab72a4c"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B02-S",
+    "path": "public/images/treatment-room-640.svg",
+    "sha256": "e641ba3c8ebc06daa1847fd7543c6901211cfdf8df9ee129d85055f1e95ad8cb"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B03-A",
+    "path": "public/images/consultation-room-1200.svg",
+    "sha256": "90b9d5ab888d07b7e6d6459196250c6fed72441c3e28ed0f0c2bc07f4be626c4"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B03-S",
+    "path": "public/images/consultation-room-640.svg",
+    "sha256": "8de50ae3c81a59d9182eb5882e21d216c266474e820ac4efb200a17310bd77f6"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B04-A",
+    "path": "public/images/waiting-lounge-1200.svg",
+    "sha256": "9313f2b748781a2d865d78057b3225c071669b2f345e97f35f0b6ac8fa379228"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B04-S",
+    "path": "public/images/waiting-lounge-640.svg",
+    "sha256": "187f00f1377d316c98d880a555dc4a29c21aa1d1f5f2a545eb86343c69872169"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B05-A",
+    "path": "public/images/family-corner-1200.svg",
+    "sha256": "5dea087a32decbe1474cbb038e11e8b858679df18bca4ecf11837a0696db276a"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B05-S",
+    "path": "public/images/family-corner-640.svg",
+    "sha256": "a57b95908828b27179540ed16612c2a599c2d65acf8549b8ad894608e6b59c05"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B06-A",
+    "path": "public/images/practice-exterior-1200.svg",
+    "sha256": "e05c8e1424a71b007b0413e98917fbad5c9ed3309da6215aed155236d096f086"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B06-S",
+    "path": "public/images/practice-exterior-640.svg",
+    "sha256": "c9bfcb2bdf3fec8b346ae4e3159f43e80b709e640322e8c8eb8d1ba62116fcbb"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B07-A",
+    "path": "public/images/team-okafor-640.svg",
+    "sha256": "cf7737226f521710da60c504d3e8c74bac48d15647fbd02076ea851e634145a3"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B08-A",
+    "path": "public/images/team-brennan-640.svg",
+    "sha256": "625679ff705c2fb72c1e890089ab79e2b752e35682ff4d72297ab0e7c30ea3c0"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B09-A",
+    "path": "public/images/team-raman-640.svg",
+    "sha256": "77b7464e8bd578ce170870013636b60b1ca3cacc35fcffcf647104e8d2f08e20"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B10-A",
+    "path": "public/images/team-ellis-640.svg",
+    "sha256": "d0db3d026dc415bc4f84c782cbccb38378bea363cacba7bed758e9e55037e76c"
+  },
+  {
+    "template": "healthcare-brightside-dental",
+    "id": "B11-A",
+    "path": "public/images/team-marin-640.svg",
+    "sha256": "6b59df10650132460fa40fabf5da9fc7956d5619228fae0e10f00d897dd8a294"
+  }
+]

@@ -1,0 +1,88 @@
+{
+  "templateKey": "beauty-wellness-lumen-spa",
+  "version": 1,
+  "name": "Lumen Spa",
+  "description": "A quiet, botanical spa and wellness template with ritual treatment menus, a calm story page and a booking request preview.",
+  "categoryKey": "beauty-wellness",
+  "subcategory": {
+    "key": "spa",
+    "name": "Spa & wellness"
+  },
+  "displayOrder": 170,
+  "tags": [
+    "beauty-wellness",
+    "spa",
+    "wellness",
+    "treatments",
+    "booking",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "booking",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Newsreader with Manrope; self-hosted WOFF2",
+    "palette": [
+      "#edf0e5",
+      "#304639",
+      "#c7d5b5"
+    ],
+    "hero": "organic botanical oval",
+    "navigation": "centered quiet navigation",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "ritual and preparation",
+      "The treatments",
+      "Plan your pause",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/treatments",
+      "label": "The treatments"
+    },
+    {
+      "path": "/booking",
+      "label": "Plan your pause"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

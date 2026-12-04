@@ -9,6 +9,8 @@ import {
 import { DeploymentService } from "../../deployment/deployment-service.js";
 import { LocalHostingProvider } from "../../hosting/local-hosting.provider.js";
 import { LocalArtifactStore } from "../../persistence/local-artifact-store.js";
+import type { ProjectArtifactStore } from "../../persistence/artifact-store.js";
+import { deleteDurableProject } from "../../persistence/gcs-project-cleanup.js";
 import { InMemorySiteDeploymentRepository } from "../../persistence/in-memory-repositories.js";
 import {
   connectMongo,
@@ -18,6 +20,7 @@ import {
   type MongoConnectionManager,
 } from "../../persistence/mongodb/mongo-connection.js";
 import { createMongoModels } from "../../persistence/mongodb/mongo-models.js";
+import { createSupersededVersionPruner, mongoSitePublishingRows } from "../../persistence/version-retention.js";
 import { createMongoBillingModels } from "../../persistence/mongodb/mongo-billing-models.js";
 import { MongoSiteBillingLedger } from "../../persistence/mongodb/mongo-billing-ledger.js";
 import {
@@ -25,6 +28,7 @@ import {
   MongoSubscriberQuotaRepository,
 } from "../../persistence/mongodb/mongo-billing-repositories.js";
 import { SiteCreditBillingService } from "../../billing/credit-billing.js";
+import { cleanOrphanPrompts, mongoOrphanPromptStore } from "../../persistence/mongodb/orphan-prompt-retention.js";
 import {
   GetChatlyQuotaNotificationService,
   readUserCreditQuotaPayload,
@@ -75,17 +79,29 @@ export interface MongoPersistentSitesProductOptions extends Omit<
 > {
   readonly databaseUri?: string;
   readonly mongoConnection?: MongoConnectionManager;
+  /** Explicit durable adapter; local development retains its existing filesystem store. */
+  readonly artifacts?: ProjectArtifactStore;
+  readonly retentionDryRun?: boolean;
   /**
    * Builds the stock photo providers with a 24-hour search cache shared by every
    * instance through Redis (per-process when Redis is unavailable).
    */
   readonly createStockImages?: (searchCache: StockSearchCache) => readonly StockImageProvider[];
+  /**
+   * Rolling two-version file retention: after each successful save, delete the
+   * files of the version that is no longer current or previous (when no retained
+   * version or publishing record references them). Off by default: existing
+   * histories are left to the reference-aware storage cleanup until approved.
+   */
+  readonly pruneSupersededVersionArtifacts?: boolean;
 }
 
 export function createMongoPersistentSitesProduct(options: MongoPersistentSitesProductOptions) {
+  if (process.env.NODE_ENV === "production" && !options.artifacts?.assertReady)
+    throw new ApplicationError("PROVIDER_CONFIGURATION_ERROR", "Production project persistence requires a verified durable artifact adapter");
   const mongo = options.mongoConnection ?? getSharedMongoConnection(options.databaseUri);
   const models = createMongoModels(mongo.connection);
-  const artifacts = new LocalArtifactStore(options.artifactRoot);
+  const artifacts: ProjectArtifactStore = options.artifacts ?? new LocalArtifactStore(options.artifactRoot);
   const state = new MongoRuntimeState();
   const projects = new MongoSiteProjectRepository(models, state);
   const versions = new MongoSiteVersionRepository(models, artifacts, state);
@@ -112,7 +128,7 @@ export function createMongoPersistentSitesProduct(options: MongoPersistentSitesP
     appConfig.templateGcsBucket ?? "",
   );
   const templateSource = appConfig.templateGcsBucket
-    ? new GoogleCloudTemplateArtifactStorage(appConfig.templateGcsBucket)
+    ? new GoogleCloudTemplateArtifactStorage(appConfig.templateGcsBucket, undefined, { sourceBucketName: appConfig.templateSourceGcsBucket })
     : {
         readObject: () =>
           Promise.reject(new ApplicationError(
@@ -138,7 +154,15 @@ export function createMongoPersistentSitesProduct(options: MongoPersistentSitesP
   );
   const deployments = new InMemorySiteDeploymentRepository();
   const customDomains = new InMemoryCustomDomainRepository();
-  const versionCommitter = new MongoSiteVersionCommitter(models, artifacts, state);
+  const versionCommitter = new MongoSiteVersionCommitter(models, artifacts, state,
+    options.pruneSupersededVersionArtifacts
+      ? createSupersededVersionPruner({
+          artifacts,
+          dryRun: options.retentionDryRun ?? !!options.artifacts,
+          publishingRows: mongoSitePublishingRows(mongo.connection),
+          log: (outcome) => { if (outcome.status !== "DELETED") console.warn("[sites][retention] superseded version files kept", { status: outcome.status, reason: outcome.reason }); },
+        })
+      : undefined);
   const siteRuntime = new LocalSiteRuntimeProvider(`mongo-product:${options.artifactRoot}`);
   const siteRuntimeService = new SiteRuntimeService(projects, siteRuntime);
   const localDns = new LocalDnsRegistry();
@@ -221,7 +245,8 @@ export function createMongoPersistentSitesProduct(options: MongoPersistentSitesP
     connectPersistence: async () => {
       await connectMongo(mongo);
       if (Number(mongo.connection.readyState) === 1) {
-        await migrateMongoProjectFilesToLocalArtifacts(models, artifacts);
+        await artifacts.assertReady?.();
+        if (!options.artifacts) await migrateMongoProjectFilesToLocalArtifacts(models, artifacts);
         // Settle charges interrupted by a crash, restart or lost acknowledgement: one
         // bounded pass now, then periodically. Never blocks or fails startup; safe on
         // every worker (lease per job, transactional exactly-once settlement).
@@ -232,8 +257,11 @@ export function createMongoPersistentSitesProduct(options: MongoPersistentSitesP
       }
     },
     recoverBilling: (options?: Parameters<SiteCreditBillingService["recoverPendingJobs"]>[0]) => billing.recoverPendingJobs(options),
+    cleanOrphanPromptHistory: (options: Parameters<typeof cleanOrphanPrompts>[1]) => cleanOrphanPrompts(mongoOrphanPromptStore(mongo.connection), options),
     databaseStatus: () => getMongoStatus(mongo),
     deleteSite: async (siteId: SiteId, ownerId: string) => {
+      if (options.artifacts?.assertReady) return deleteDurableProject(mongo.connection, artifacts, siteId, ownerId, () => deleteMongoSite(models, siteId, ownerId));
+      if (!await projects.getOwnedById(siteId, ownerId)) throw new ApplicationError("SITE_NOT_FOUND", "Site project was not found");
       await deleteMongoSite(models, siteId, ownerId);
       await artifacts.deletePrefix(`sites/${siteId}`);
     },

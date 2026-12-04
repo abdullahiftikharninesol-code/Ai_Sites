@@ -28,6 +28,17 @@ export interface VercelConnectionRecord {
   readonly tokenType: string;
   /** AES-256-GCM envelope; removed on disconnect. */
   readonly encryptedAccessToken?: string;
+  /**
+   * Expiry of a short-lived token obtained with `client_credentials`. Absent for
+   * the token from the authorization-code exchange (or connections saved
+   * before renewal existed): such a token is replaced before its first use.
+   */
+  readonly accessTokenExpiresAt?: Date;
+  /** Random per (re)authorization; unchanged by token renewal. See connectionGeneration(). */
+  readonly generation?: string;
+  /** Cross-instance token-renewal lease (one renewal per installation at a time). */
+  readonly renewalLeaseId?: string;
+  readonly renewalLeaseUntil?: Date;
   readonly status: "active" | "disconnected";
   readonly connectedAt: Date;
   readonly updatedAt: Date;
@@ -48,6 +59,25 @@ export type ActiveVercelConnection = VercelConnectionRecord & {
   readonly status: "active";
   readonly encryptedAccessToken: string;
 };
+
+/**
+ * Stable identity of one authorization of a connection: survives token
+ * renewal, changes on every reconnection. Connections saved before the
+ * generation field existed use their connection time (set on every save).
+ */
+export const connectionGeneration = (record: Pick<VercelConnectionRecord, "generation" | "connectedAt">): string =>
+  record.generation ?? `legacy:${new Date(record.connectedAt).toISOString()}`;
+
+/** Mongo filter matching exactly the connection generation above. */
+const generationFilter = (generation: string) =>
+  generation.startsWith("legacy:")
+    ? { generation: { $exists: false }, connectedAt: new Date(generation.slice("legacy:".length)) }
+    : { generation };
+
+export interface RenewedVercelToken {
+  readonly encryptedAccessToken: string;
+  readonly accessTokenExpiresAt: Date;
+}
 
 export class VercelConfigurationConflictError extends Error {
   constructor() {
@@ -74,10 +104,19 @@ export interface VercelIntegrationRepository {
   ): Promise<VercelConnectionRecord | undefined>;
   /** Creates or replaces the owner's single Vercel connection. */
   saveConnection(record: ActiveVercelConnection, lifecycleId?: string): Promise<boolean>;
-  /** Marks the connection disconnected and erases the stored token. */
-  markDisconnected(ownerId: string, configurationId: string, now: Date, encryptedAccessToken?: string): Promise<boolean>;
+  /** Marks the connection disconnected and erases the stored token (only this exact generation, when given). */
+  markDisconnected(ownerId: string, configurationId: string, now: Date, generation?: string): Promise<boolean>;
   /** Records a verification for this exact active connection (no-op if it was replaced or disconnected). */
-  saveVerification(ownerId: string, configurationId: string, verification: NonNullable<VercelConnectionRecord["verification"]>, encryptedAccessToken?: string): Promise<void>;
+  saveVerification(ownerId: string, configurationId: string, verification: NonNullable<VercelConnectionRecord["verification"]>, generation?: string): Promise<void>;
+  /** Takes the renewal lease of this exact active connection; false while another holder's lease is unexpired. */
+  claimTokenRenewal(ownerId: string, configurationId: string, generation: string, leaseId: string, now: Date, until: Date): Promise<boolean>;
+  /**
+   * Stores a renewed token for this exact active connection, only when it
+   * expires later than the stored one (an older renewal never overwrites a
+   * newer token). Clears the renewal lease. False when nothing was written.
+   */
+  saveRenewedToken(ownerId: string, configurationId: string, generation: string, token: RenewedVercelToken, now: Date): Promise<boolean>;
+  releaseTokenRenewal(ownerId: string, leaseId: string): Promise<void>;
 }
 
 const isActive = (
@@ -107,6 +146,10 @@ const connectionSchema = new Schema<VercelConnectionRecord>(
     teamId: { type: String, default: null },
     tokenType: { type: String, required: true },
     encryptedAccessToken: String,
+    accessTokenExpiresAt: Date,
+    generation: String,
+    renewalLeaseId: String,
+    renewalLeaseUntil: Date,
     status: { type: String, required: true, enum: ["active", "disconnected"] },
     connectedAt: { type: Date, required: true },
     updatedAt: { type: Date, required: true },
@@ -209,8 +252,12 @@ export class MongoVercelIntegrationRepository implements VercelIntegrationReposi
       const result = await this.#models.connections
         .updateOne(
           { ownerId: record.ownerId, ...(lifecycleId ? { lifecycleId } : {}) },
-          // A new or renewed authorization starts unverified.
-          { $set: record, $unset: { disconnectedAt: 1, ...("verification" in record ? {} : { verification: 1 }) } },
+          // A new or renewed authorization starts unverified, with no cached short-lived token.
+          { $set: record, $unset: {
+            disconnectedAt: 1, renewalLeaseId: 1, renewalLeaseUntil: 1,
+            ...("verification" in record ? {} : { verification: 1 }),
+            ...("accessTokenExpiresAt" in record ? {} : { accessTokenExpiresAt: 1 }),
+          } },
           { upsert: !lifecycleId },
         )
         .exec();
@@ -220,19 +267,39 @@ export class MongoVercelIntegrationRepository implements VercelIntegrationReposi
       throw error;
     }
   }
-  async markDisconnected(ownerId: string, configurationId: string, now: Date, encryptedAccessToken?: string) {
+  async markDisconnected(ownerId: string, configurationId: string, now: Date, generation?: string) {
     const result = await this.#models.connections
       .updateOne(
-        { ownerId, configurationId, status: "active", ...(encryptedAccessToken ? { encryptedAccessToken } : {}) },
+        { ownerId, configurationId, status: "active", ...(generation ? generationFilter(generation) : {}) },
         {
           $set: { status: "disconnected", disconnectedAt: now, updatedAt: now, lifecycleId: randomUUID() },
-          $unset: { encryptedAccessToken: 1 },
+          $unset: { encryptedAccessToken: 1, accessTokenExpiresAt: 1, renewalLeaseId: 1, renewalLeaseUntil: 1 },
         },
       )
       .exec();
     return result.modifiedCount === 1;
   }
-  async saveVerification(ownerId: string, configurationId: string, verification: NonNullable<VercelConnectionRecord["verification"]>, encryptedAccessToken?: string) {
-    await this.#models.connections.updateOne({ ownerId, configurationId, status: "active", ...(encryptedAccessToken ? { encryptedAccessToken } : {}) }, { $set: { verification } }).exec();
+  async saveVerification(ownerId: string, configurationId: string, verification: NonNullable<VercelConnectionRecord["verification"]>, generation?: string) {
+    await this.#models.connections.updateOne({ ownerId, configurationId, status: "active", ...(generation ? generationFilter(generation) : {}) }, { $set: { verification } }).exec();
+  }
+  async claimTokenRenewal(ownerId: string, configurationId: string, generation: string, leaseId: string, now: Date, until: Date) {
+    const result = await this.#models.connections.updateOne(
+      { ownerId, configurationId, status: "active", ...generationFilter(generation), $or: [{ renewalLeaseUntil: { $exists: false } }, { renewalLeaseUntil: { $lte: now } }] },
+      { $set: { renewalLeaseId: leaseId, renewalLeaseUntil: until } },
+    ).exec();
+    return result.modifiedCount === 1;
+  }
+  async saveRenewedToken(ownerId: string, configurationId: string, generation: string, token: RenewedVercelToken, now: Date) {
+    const result = await this.#models.connections.updateOne(
+      {
+        ownerId, configurationId, status: "active", ...generationFilter(generation), encryptedAccessToken: { $exists: true },
+        $or: [{ accessTokenExpiresAt: { $exists: false } }, { accessTokenExpiresAt: { $lt: token.accessTokenExpiresAt } }],
+      },
+      { $set: { encryptedAccessToken: token.encryptedAccessToken, accessTokenExpiresAt: token.accessTokenExpiresAt, updatedAt: now }, $unset: { renewalLeaseId: 1, renewalLeaseUntil: 1 } },
+    ).exec();
+    return result.modifiedCount === 1;
+  }
+  async releaseTokenRenewal(ownerId: string, leaseId: string) {
+    await this.#models.connections.updateOne({ ownerId, renewalLeaseId: leaseId }, { $unset: { renewalLeaseId: 1, renewalLeaseUntil: 1 } }).exec();
   }
 }

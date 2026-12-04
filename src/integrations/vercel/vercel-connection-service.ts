@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Connection } from "mongoose";
 import {
   loadVercelIntegrationConfig,
@@ -8,9 +8,11 @@ import {
 import {
   MongoVercelIntegrationRepository,
   VercelConfigurationConflictError,
+  connectionGeneration,
+  type ActiveVercelConnection,
   type VercelIntegrationRepository,
 } from "./vercel-connection-repository.js";
-import { createVercelOAuthClient, type VercelOAuthClient } from "./vercel-oauth-client.js";
+import { createVercelOAuthClient, VercelOAuthError, type VercelOAuthClient } from "./vercel-oauth-client.js";
 import { decryptVercelToken, encryptVercelToken } from "./vercel-token-cipher.js";
 import { countVercelPublishingActivity } from "./vercel-publishing-activity.js";
 import {
@@ -28,6 +30,16 @@ export const VERCEL_REFRESH_MIN_INTERVAL_MS = 15_000;
 export const VERCEL_DISCONNECT_CONFIRMATION = "DISCONNECT_VERCEL";
 
 export const VERCEL_STATE_TTL_MS = 10 * 60_000;
+
+/** A cached short-lived token is renewed when less than this remains (Vercel: "more than a few minutes left"). */
+export const VERCEL_TOKEN_RENEW_BEFORE_MS = 5 * 60_000;
+/** One instance renews an installation's token at a time; the lease expires if that instance dies. */
+export const VERCEL_TOKEN_RENEWAL_LEASE_MS = 15_000;
+/** How long another instance waits for the lease holder's token before requesting its own. */
+const VERCEL_TOKEN_RENEWAL_WAIT_MS = 3_000;
+const VERCEL_TOKEN_RENEWAL_POLL_MS = 250;
+/** After a failed renewal, a still-usable stored token is reused this long before Vercel is asked again. */
+const VERCEL_TOKEN_RENEWAL_COOLDOWN_MS = 30_000;
 
 /** Stable, non-sensitive reason codes; safe to show in the return URL. */
 export type VercelCallbackFailure =
@@ -53,6 +65,7 @@ const ERROR_MESSAGES = {
   VERCEL_SITE_NOT_FOUND: "Site not found",
   VERCEL_NOT_CONNECTED: "Connect a Vercel account before publishing",
   VERCEL_TOKEN_UNAVAILABLE: "The stored Vercel authorization can no longer be used. Reconnect Vercel.",
+  VERCEL_TOKEN_RENEWAL_UNAVAILABLE: "Vercel authorization could not be renewed right now. Try again shortly.",
   VERCEL_DISCONNECT_BLOCKED: "A website is being published with this Vercel connection. Wait for it to finish, or confirm disconnecting anyway.",
   VERCEL_DISCONNECT_UNAVAILABLE: "Publishing activity could not be verified. Try disconnecting Vercel again later.",
 } as const;
@@ -64,6 +77,27 @@ export interface VercelCredentials {
   readonly teamId: string | null;
   readonly vercelUserId: string;
   readonly accessToken: string;
+  /** Stable for one authorization (unchanged by token renewal); new on every reconnection. */
+  readonly connectionGeneration?: string;
+  /** When the access token expires, if known. */
+  readonly accessTokenExpiresAt?: Date;
+}
+
+export interface VercelCredentialOptions {
+  /** A token Vercel just rejected with 401: renew unless a newer token is already stored. */
+  readonly rejectedAccessToken?: string;
+}
+
+/**
+ * Identity of a connection for "is this still the connection I started with"
+ * checks. Never the token value: a renewed token is the same connection.
+ */
+export const vercelConnectionKey = (credentials: Pick<VercelCredentials, "ownerId" | "configurationId" | "teamId" | "vercelUserId" | "connectionGeneration">) =>
+  JSON.stringify([credentials.ownerId, credentials.configurationId, credentials.teamId, credentials.vercelUserId, credentials.connectionGeneration ?? null]);
+
+interface UsableToken {
+  readonly accessToken: string;
+  readonly expiresAt?: Date;
 }
 
 const VERCEL_INTEGRATION_ERROR = Symbol.for("ai-sites.VercelIntegrationError");
@@ -133,6 +167,8 @@ export interface VercelConnectionServiceOptions {
   readonly verifier?: VercelAccountVerifier;
   /** Running publish operations of this owner (they stop when the connection changes). */
   readonly activePublishes?: (ownerId: string) => Promise<number>;
+  /** Waits while another instance renews a token (tests inject a fake). */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 const hashState = (state: string) => createHash("sha256").update(state, "utf8").digest("hex");
@@ -162,6 +198,10 @@ export class VercelConnectionService {
   readonly #activePublishes: ((ownerId: string) => Promise<number>) | undefined;
   readonly #lastRefresh = new Map<string, number>();
   readonly #verifying = new Map<string, Promise<VercelAccountVerification | undefined>>();
+  readonly #renewing = new Map<string, Promise<UsableToken>>();
+  /** Last failed renewal per connection (this process), for the cool-down. */
+  readonly #renewalFailures = new Map<string, number>();
+  readonly #sleep: (ms: number) => Promise<void>;
 
   constructor(options: VercelConnectionServiceOptions) {
     this.#repository = options.repository;
@@ -172,6 +212,7 @@ export class VercelConnectionService {
     // No default: only the production factory talks to Vercel; without a verifier, status stays unverified.
     this.#verifier = options.verifier;
     this.#activePublishes = options.activePublishes;
+    this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   configuration(): VercelIntegrationConfigResult {
@@ -236,34 +277,50 @@ export class VercelConnectionService {
     };
   }
 
-  #connectionIdentity(connection: { ownerId: string; configurationId: string; encryptedAccessToken: string }) {
-    return createHash("sha256").update(JSON.stringify([connection.ownerId, connection.configurationId, connection.encryptedAccessToken])).digest("hex");
+  /** One authorization of a connection: token renewal keeps it, a reconnection (even of the same installation) changes it. */
+  #connectionIdentity(connection: ActiveVercelConnection) {
+    return createHash("sha256").update(JSON.stringify([connection.ownerId, connection.configurationId, connectionGeneration(connection)])).digest("hex");
   }
-  /** One in-flight verification per exact encrypted connection, including same-installation renewals. */
-  #verify(connection: { ownerId: string; configurationId: string; teamId: string | null; vercelUserId: string; encryptedAccessToken: string }) {
+  /** One in-flight verification per exact connection authorization. */
+  #verify(connection: ActiveVercelConnection) {
     const identity = this.#connectionIdentity(connection);
     const running = this.#verifying.get(identity);
     if (running) return running;
     const job = (async (): Promise<VercelAccountVerification | undefined> => {
       const config = this.#requireConfig();
       const now = this.#now();
-      let accessToken: string;
-      try {
-        accessToken = decryptVercelToken(config.encryptionKey, connection.encryptedAccessToken, connection);
-      } catch {
-        accessToken = "";
-      }
-      const accountType = connection.teamId ? "team" : "personal";
-      const verification: VercelAccountVerification = accessToken && this.#verifier
-        ? await this.#verifier.verify({ auth: { accessToken, teamId: connection.teamId }, configurationId: connection.configurationId, accountId: connection.teamId ?? connection.vercelUserId, now })
-        : { state: "REAUTHORIZATION_REQUIRED", problem: "TOKEN_UNREADABLE", accountType, checkedAt: now };
-      await this.#repository.saveVerification(connection.ownerId, connection.configurationId, verification, connection.encryptedAccessToken).catch(() => undefined);
+      const verification = await this.#verification(config, connection, now);
+      if (!verification) return undefined;
+      await this.#repository.saveVerification(connection.ownerId, connection.configurationId, verification, connectionGeneration(connection)).catch(() => undefined);
       return verification;
     })()
       .catch(() => undefined)
       .finally(() => this.#verifying.delete(identity));
     this.#verifying.set(identity, job);
     return job;
+  }
+
+  /** Undefined when the connection was replaced or disconnected meanwhile (nothing to record). */
+  async #verification(config: VercelIntegrationConfig, connection: ActiveVercelConnection, now: Date): Promise<VercelAccountVerification | undefined> {
+    const accountType = connection.teamId ? "team" : "personal";
+    let stored: string;
+    try {
+      stored = decryptVercelToken(config.encryptionKey, connection.encryptedAccessToken, connection);
+    } catch {
+      stored = "";
+    }
+    if (!stored || !this.#verifier) return { state: "REAUTHORIZATION_REQUIRED", problem: "TOKEN_UNREADABLE", accountType, checkedAt: now };
+    let accessToken: string;
+    try {
+      accessToken = (await this.#usableToken(config, connection, stored)).accessToken;
+    } catch (error) {
+      if (error instanceof VercelIntegrationError && error.code === "VERCEL_NOT_CONNECTED") return undefined;
+      // Vercel refused to issue a token for this installation (removed or disabled): reconnect.
+      if (error instanceof VercelIntegrationError && error.code === "VERCEL_TOKEN_UNAVAILABLE")
+        return { state: "REAUTHORIZATION_REQUIRED", problem: "INTEGRATION_REMOVED", accountType, checkedAt: now };
+      return { state: "UNAVAILABLE", problem: "UNAVAILABLE", accountType, checkedAt: now };
+    }
+    return this.#verifier.verify({ auth: { accessToken, teamId: connection.teamId }, configurationId: connection.configurationId, accountId: connection.teamId ?? connection.vercelUserId, now });
   }
 
   /** The owner's active account (no decryption, no Vercel call). */
@@ -382,10 +439,13 @@ export class VercelConnectionService {
         vercelUserId: exchange.userId,
         teamId: exchange.teamId,
         tokenType: exchange.tokenType,
+        // Kept for revocation and as the record's integrity check; API calls use a
+        // client_credentials token (no expiry stored, so one is requested on first use).
         encryptedAccessToken: encryptVercelToken(config.encryptionKey, exchange.accessToken, {
           ownerId,
           configurationId,
         }),
+        generation: randomUUID(),
         status: "active",
         connectedAt: now,
         updatedAt: now,
@@ -410,14 +470,32 @@ export class VercelConnectionService {
   }
 
   /**
-   * Decrypts the owner's token for a server-side Vercel call. Fails closed when
-   * the integration is unconfigured, the owner has no active connection, or the
+   * A usable token for a server-side Vercel call. Fails closed when the
+   * integration is unconfigured, the owner has no active connection, or the
    * stored token cannot be authenticated (key rotated, record tampered with).
+   *
+   * Short-lived tokens are renewed with Vercel's client_credentials grant when
+   * expired, close to expiring, of unknown lifetime, or just rejected with 401
+   * (`rejectedAccessToken`, renewed only if no newer token is stored already).
    */
-  async credentials(ownerId: string): Promise<VercelCredentials> {
+  async credentials(ownerId: string, options: VercelCredentialOptions = {}): Promise<VercelCredentials> {
     const config = this.#requireConfig();
     const connection = await this.#repository.findActiveConnection(ownerId);
     if (!connection) throw new VercelIntegrationError("VERCEL_NOT_CONNECTED");
+    const stored = this.#decrypt(config, connection);
+    const token = await this.#usableToken(config, connection, stored, options.rejectedAccessToken);
+    return {
+      ownerId,
+      configurationId: connection.configurationId,
+      teamId: connection.teamId,
+      vercelUserId: connection.vercelUserId,
+      accessToken: token.accessToken,
+      connectionGeneration: connectionGeneration(connection),
+      ...(token.expiresAt ? { accessTokenExpiresAt: token.expiresAt } : {}),
+    };
+  }
+
+  #decrypt(config: VercelIntegrationConfig, connection: ActiveVercelConnection): string {
     let accessToken: string;
     try {
       accessToken = decryptVercelToken(config.encryptionKey, connection.encryptedAccessToken, connection);
@@ -425,13 +503,130 @@ export class VercelConnectionService {
       throw new VercelIntegrationError("VERCEL_TOKEN_UNAVAILABLE");
     }
     if (!accessToken) throw new VercelIntegrationError("VERCEL_TOKEN_UNAVAILABLE");
-    return {
-      ownerId,
-      configurationId: connection.configurationId,
-      teamId: connection.teamId,
-      vercelUserId: connection.vercelUserId,
-      accessToken,
-    };
+    return accessToken;
+  }
+
+  #fresh(expiresAt: Date | undefined): expiresAt is Date {
+    return !!expiresAt && new Date(expiresAt).getTime() - this.#now().getTime() > VERCEL_TOKEN_RENEW_BEFORE_MS;
+  }
+
+  /** The stored token while it has enough life left; otherwise one renewal shared by this process's callers. */
+  async #usableToken(config: VercelIntegrationConfig, connection: ActiveVercelConnection, stored: string, rejected?: string): Promise<UsableToken> {
+    if (this.#fresh(connection.accessTokenExpiresAt) && stored !== rejected)
+      return { accessToken: stored, expiresAt: new Date(connection.accessTokenExpiresAt) };
+    const key = this.#renewalKey(connection);
+    const running = this.#renewing.get(key);
+    if (running) return running;
+    const failedAt = this.#renewalFailures.get(key);
+    if (failedAt !== undefined && this.#now().getTime() - failedAt < VERCEL_TOKEN_RENEWAL_COOLDOWN_MS && stored !== rejected && this.#unexpired(connection))
+      return this.#storedToken(connection, stored);
+    const job = this.#renew(config, connection, stored, rejected).finally(() => this.#renewing.delete(key));
+    this.#renewing.set(key, job);
+    return job;
+  }
+
+  #renewalKey(connection: ActiveVercelConnection) {
+    return JSON.stringify([connection.ownerId, connection.configurationId, connectionGeneration(connection)]);
+  }
+
+  /** Not known to be expired (a token of unknown lifetime is left for Vercel to judge). */
+  #unexpired(connection: ActiveVercelConnection) {
+    return !connection.accessTokenExpiresAt || new Date(connection.accessTokenExpiresAt).getTime() > this.#now().getTime();
+  }
+
+  #storedToken(connection: ActiveVercelConnection, stored: string): UsableToken {
+    return { accessToken: stored, ...(connection.accessTokenExpiresAt ? { expiresAt: new Date(connection.accessTokenExpiresAt) } : {}) };
+  }
+
+  /**
+   * Requests a new short-lived token (cross-instance lease, waits briefly for
+   * another holder's result) and stores it only for this exact connection
+   * generation and only if it outlives the stored token.
+   */
+  async #renew(config: VercelIntegrationConfig, connection: ActiveVercelConnection, stored: string, rejected: string | undefined): Promise<UsableToken> {
+    const { ownerId, configurationId } = connection;
+    const generation = connectionGeneration(connection);
+    const leaseId = randomUUID();
+    const started = this.#now();
+    const leased = await this.#repository
+      .claimTokenRenewal(ownerId, configurationId, generation, leaseId, started, new Date(started.getTime() + VERCEL_TOKEN_RENEWAL_LEASE_MS))
+      .catch(() => false);
+    try {
+      if (!leased) {
+        const peer = await this.#awaitPeerRenewal(config, connection);
+        if (peer) return peer;
+        // The holder did not finish in time; tokens are independent, so requesting one more is safe.
+      }
+      let grant;
+      try {
+        grant = await this.#oauth.requestAccessToken({ clientId: config.clientId, clientSecret: config.clientSecret, installationId: configurationId });
+      } catch (error) {
+        return this.#renewalFailed(error, connection, stored, rejected);
+      }
+      // The token must belong to the same installation and account; the user is the account for personal installations.
+      if (grant.installationId !== configurationId || grant.teamId !== connection.teamId ||
+        (connection.teamId === null && grant.userId !== undefined && grant.userId !== connection.vercelUserId)) {
+        console.warn("[sites][vercel] token renewal returned a different installation or account; reconnect required");
+        throw new VercelIntegrationError("VERCEL_TOKEN_UNAVAILABLE");
+      }
+      this.#renewalFailures.delete(this.#renewalKey(connection));
+      const now = this.#now();
+      const expiresAt = new Date(now.getTime() + grant.expiresIn * 1_000);
+      const encryptedAccessToken = encryptVercelToken(config.encryptionKey, grant.accessToken, { ownerId, configurationId });
+      const saved = await this.#repository
+        .saveRenewedToken(ownerId, configurationId, generation, { encryptedAccessToken, accessTokenExpiresAt: expiresAt }, now)
+        .catch(() => false);
+      if (!saved) {
+        // Either a newer token is stored (ours stays valid; use it) or the connection is gone (never use it).
+        const current = await this.#repository.findActiveConnection(ownerId);
+        if (!current || current.configurationId !== configurationId || connectionGeneration(current) !== generation)
+          throw new VercelIntegrationError("VERCEL_NOT_CONNECTED");
+      }
+      return { accessToken: grant.accessToken, expiresAt };
+    } finally {
+      if (leased) await this.#repository.releaseTokenRenewal(ownerId, leaseId).catch(() => undefined);
+    }
+  }
+
+  /** Another instance holds the renewal lease: reuse its token once it is stored. */
+  async #awaitPeerRenewal(config: VercelIntegrationConfig, connection: ActiveVercelConnection): Promise<UsableToken | undefined> {
+    const generation = connectionGeneration(connection);
+    for (let waited = 0; waited < VERCEL_TOKEN_RENEWAL_WAIT_MS; waited += VERCEL_TOKEN_RENEWAL_POLL_MS) {
+      await this.#sleep(VERCEL_TOKEN_RENEWAL_POLL_MS);
+      const current = await this.#repository.findActiveConnection(connection.ownerId);
+      if (!current || current.configurationId !== connection.configurationId || connectionGeneration(current) !== generation)
+        throw new VercelIntegrationError("VERCEL_NOT_CONNECTED");
+      if (current.encryptedAccessToken !== connection.encryptedAccessToken && this.#fresh(current.accessTokenExpiresAt))
+        return { accessToken: this.#decrypt(config, current), expiresAt: new Date(current.accessTokenExpiresAt) };
+    }
+    return undefined;
+  }
+
+  /**
+   * Vercel refused or could not issue a token. `invalid_grant` means the
+   * installation is gone or disabled: reconnect. Anything else (outage, rate
+   * limit, integration settings) keeps the stored token while it may still be
+   * valid, as Vercel recommends; Vercel itself rejects it once expired.
+   */
+  #renewalFailed(error: unknown, connection: ActiveVercelConnection, stored: string, rejected: string | undefined): UsableToken {
+    const status = error instanceof VercelOAuthError ? error.status : undefined;
+    const code = error instanceof VercelOAuthError ? error.code : undefined;
+    console.warn(`[sites][vercel] token renewal failed status=${status ?? "none"} code=${code ?? "none"}`);
+    if (code === "invalid_grant") throw new VercelIntegrationError("VERCEL_TOKEN_UNAVAILABLE");
+    this.#renewalFailures.set(this.#renewalKey(connection), this.#now().getTime());
+    if (stored !== rejected && this.#unexpired(connection)) return this.#storedToken(connection, stored);
+    throw new VercelIntegrationError("VERCEL_TOKEN_RENEWAL_UNAVAILABLE");
+  }
+
+  /** A token to ask Vercel to remove an installation with (never stored; falls back to the stored one). */
+  async #revocationToken(config: VercelIntegrationConfig, connection: ActiveVercelConnection, stored: string): Promise<string> {
+    if (this.#fresh(connection.accessTokenExpiresAt)) return stored;
+    try {
+      const grant = await this.#oauth.requestAccessToken({ clientId: config.clientId, clientSecret: config.clientSecret, installationId: connection.configurationId });
+      return grant.installationId === connection.configurationId && grant.teamId === connection.teamId ? grant.accessToken : stored;
+    } catch {
+      return stored;
+    }
   }
 
   /**
@@ -467,9 +662,11 @@ export class VercelConnectionService {
         accessToken = undefined;
       }
     const now = this.#now();
-    const disconnected = await this.#repository.markDisconnected(ownerId, connection.configurationId, now, connection.encryptedAccessToken);
+    // Fenced by the authorization, not the token value: a concurrent token renewal is the same connection.
+    const disconnected = await this.#repository.markDisconnected(ownerId, connection.configurationId, now, connectionGeneration(connection));
     // Lost a race (already disconnected or replaced by a new authorization): leave Vercel alone.
     if (!disconnected) return { disconnected: false, remoteRevoked: false, revocation: "NOT_ATTEMPTED", interruptedPublishes: 0 };
+    if (accessToken && result.configured) accessToken = await this.#revocationToken(result.config, connection, accessToken);
     const remoteRevoked = accessToken
       ? await this.#oauth.removeConfiguration({ accessToken, configurationId: connection.configurationId, teamId: connection.teamId }).catch(() => false)
       : false;
@@ -477,20 +674,13 @@ export class VercelConnectionService {
     return { disconnected: true, remoteRevoked, revocation: remoteRevoked ? "CONFIRMED" : "NOT_CONFIRMED", interruptedPublishes: running };
   }
 
-  async #removeRemote(
-    config: VercelIntegrationConfig,
-    connection: {
-      ownerId: string;
-      configurationId: string;
-      teamId: string | null;
-      encryptedAccessToken: string;
-    },
-  ): Promise<boolean> {
-    const accessToken = decryptVercelToken(
+  async #removeRemote(config: VercelIntegrationConfig, connection: ActiveVercelConnection): Promise<boolean> {
+    const stored = decryptVercelToken(
       config.encryptionKey,
       connection.encryptedAccessToken,
       connection,
     );
+    const accessToken = await this.#revocationToken(config, connection, stored);
     return this.#oauth.removeConfiguration({
       accessToken,
       configurationId: connection.configurationId,

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/cormorant-garamond-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/cormorant-garamond@5.3.0; https://registry.npmjs.org/@fontsource-variable/cormorant-garamond/-/cormorant-garamond-5.3.0.tgz; SHA256 6f2f5c3b1abc3d0bb035a927f66a90ca873f94fc31c4966c8d024142c2036e55",
+      "author": "Cormorant Garamond project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/cormorant-garamond-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/cormorant-garamond-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/cormorant-garamond@5.3.0; https://registry.npmjs.org/@fontsource-variable/cormorant-garamond/-/cormorant-garamond-5.3.0.tgz; SHA256 d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235",
+      "author": "Cormorant Garamond project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/cormorant-garamond-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-sans-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/dm-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.0.tgz; SHA256 f1a235db5bcb8730707844188d35201ecdf63e56c5dcce97bab24a9c7066091d",
+      "author": "Dm Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/dm-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-sans-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/dm-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.0.tgz; SHA256 9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543",
+      "author": "Dm Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/dm-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Harbor House; no external pixels, stock assets or generated photography; SHA256 82fa09b5dd4afffc9f6b7f15aa16c6a3f5c8ca33c2c1627ec8fcf800130b055d",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Harbor House; no external pixels, stock assets or generated photography; SHA256 82fa09b5dd4afffc9f6b7f15aa16c6a3f5c8ca33c2c1627ec8fcf800130b055d",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Harbor House; no external pixels, stock assets or generated photography; SHA256 82fa09b5dd4afffc9f6b7f15aa16c6a3f5c8ca33c2c1627ec8fcf800130b055d",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Harbor House; no external pixels, stock assets or generated photography; SHA256 82fa09b5dd4afffc9f6b7f15aa16c6a3f5c8ca33c2c1627ec8fcf800130b055d",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

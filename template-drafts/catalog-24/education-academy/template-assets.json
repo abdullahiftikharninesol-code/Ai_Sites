@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/sora-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/sora@5.3.0; https://registry.npmjs.org/@fontsource-variable/sora/-/sora-5.3.0.tgz; SHA256 fa26406eeda9a3c6ec3d9ea8813c3045d6dc755e30c716d5c094e8ef43be5a7f",
+      "author": "Sora project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/sora-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-sans-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/ibm-plex-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/ibm-plex-sans/-/ibm-plex-sans-5.3.0.tgz; SHA256 4363757d2695c7633f98472855849f7c30528eba869d7968ee35b58c87cf14c1",
+      "author": "Ibm Plex Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-sans-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/ibm-plex-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/ibm-plex-sans/-/ibm-plex-sans-5.3.0.tgz; SHA256 e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
+      "author": "Ibm Plex Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Academy; no external pixels, stock assets or generated photography; SHA256 368023813f252f1505bace316d3fb5c081a61092f9bf6f3cf9bda86bddd25f9f",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Academy; no external pixels, stock assets or generated photography; SHA256 368023813f252f1505bace316d3fb5c081a61092f9bf6f3cf9bda86bddd25f9f",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Academy; no external pixels, stock assets or generated photography; SHA256 368023813f252f1505bace316d3fb5c081a61092f9bf6f3cf9bda86bddd25f9f",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Academy; no external pixels, stock assets or generated photography; SHA256 368023813f252f1505bace316d3fb5c081a61092f9bf6f3cf9bda86bddd25f9f",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

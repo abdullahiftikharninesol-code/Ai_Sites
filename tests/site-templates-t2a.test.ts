@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { unzipSync } from "fflate";
@@ -273,9 +273,15 @@ describe("T2A source and preview safety", () => {
 
   it.each([".env", ".env.local", ".env.production"])("rejects private file %s", async (name) => {
     await writeFile(join(templateDirectory, name), "SECRET=value");
-    await expect(validateTemplateSource(templateDirectory)).rejects.toMatchObject({
-      code: "UNSAFE_TEMPLATE_SOURCE",
-    });
+    try {
+      await expect(validateTemplateSource(templateDirectory)).rejects.toMatchObject({
+        code: "UNSAFE_TEMPLATE_SOURCE",
+      });
+    } finally {
+      // Remove the fixture explicitly: environments that block .env metadata access
+      // (verification guards) would otherwise leave recursive cleanup unable to see it.
+      await unlink(join(templateDirectory, name));
+    }
   });
 
   it.each(["service-account.json", "service-account-prod.json", "credentials.json"])(

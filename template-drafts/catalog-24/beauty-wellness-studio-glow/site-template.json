@@ -1,0 +1,88 @@
+{
+  "templateKey": "beauty-wellness-studio-glow",
+  "version": 1,
+  "name": "Studio Glow",
+  "description": "An expressive hair and beauty salon template with oversized type, an offset service menu and a booking request preview.",
+  "categoryKey": "beauty-wellness",
+  "subcategory": {
+    "key": "hair-salon",
+    "name": "Hair salon"
+  },
+  "displayOrder": 180,
+  "tags": [
+    "beauty-wellness",
+    "salon",
+    "hair",
+    "beauty",
+    "booking",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "booking",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Syne with Albert Sans; self-hosted WOFF2",
+    "palette": [
+      "#efe5ff",
+      "#3c214e",
+      "#ffba9a"
+    ],
+    "hero": "oversized type and mirrored cutout",
+    "navigation": "right-side studio rail",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "studio manifesto and menu",
+      "The service menu",
+      "Find your time",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/services",
+      "label": "The service menu"
+    },
+    {
+      "path": "/booking",
+      "label": "Find your time"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

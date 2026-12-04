@@ -3,6 +3,7 @@ export interface AppConfig {
   readonly redisUrl?: string;
   readonly redisCacheEnvironment?: string;
   readonly templateGcsBucket?: string;
+  readonly templateSourceGcsBucket?: string;
   readonly defaultAgentProvider?: string;
   readonly defaultExecutionProvider?: string;
   readonly defaultHostingProvider?: string;
@@ -40,6 +41,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     redisCacheEnvironment: env.REDIS_CACHE_ENV || env.NODE_ENV || "development",
     ...(env.SITES_TEMPLATE_GCS_BUCKET?.trim()
       ? { templateGcsBucket: env.SITES_TEMPLATE_GCS_BUCKET.trim() }
+      : {}),
+    ...(env.SITES_TEMPLATE_SOURCE_GCS_BUCKET?.trim()
+      ? { templateSourceGcsBucket: env.SITES_TEMPLATE_SOURCE_GCS_BUCKET.trim() }
       : {}),
     ...(env.DEFAULT_AGENT_PROVIDER ? { defaultAgentProvider: env.DEFAULT_AGENT_PROVIDER } : {}),
     ...(executionProvider ? { defaultExecutionProvider: executionProvider } : {}),

@@ -177,15 +177,17 @@ class MemoryMongoModels {
     updateOne: (filter: { jobId: string }, update: Record<string, Record<string, unknown>>) =>
       chain(() => {
         const existing = this.jobRecords.get(filter.jobId);
-        const record = applyUpdate(existing ?? ({} as MongoSiteJobRecord), update);
+        const effective = { ...update };
+        if (existing) delete effective.$setOnInsert;
+        const record = applyUpdate(existing ?? ({} as MongoSiteJobRecord), effective);
         this.jobRecords.set(filter.jobId, record);
         return { matchedCount: existing ? 1 : 0, upsertedCount: existing ? 0 : 1 };
       }),
-    deleteMany: (filter: { projectId: string }) =>
+    deleteMany: (filter: { projectId: string; ownerId?: string }) =>
       chain(() => {
         let deletedCount = 0;
         for (const [id, record] of this.jobRecords)
-          if (record.projectId === filter.projectId) {
+          if (record.projectId === filter.projectId && (filter.ownerId === undefined || record.ownerId === filter.ownerId)) {
             this.jobRecords.delete(id);
             deletedCount++;
           }
@@ -686,6 +688,33 @@ describe("current-only Mongo persistence and validated candidate replacement", (
     expect((await h.projects.getById(generated.siteId))?.latestVersionId).toBe(edited.newVersionId);
     expect(h.memory.versionRecords.size).toBe(0);
     expect(h.provider.callCount).toBe(2);
+    // The editor's prompt history: each job keeps the exact submitted text through its final status.
+    const recorded = [...(await h.api.jobs.listBySite(generated.siteId)).items]
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map((job) => [job.operation, job.prompt, job.status]);
+    expect(recorded).toEqual([
+      ["GENERATE", "Create a simple business website", "SUCCEEDED"],
+      ["EDIT", "Rename FlowPilot to NovaPay", "SUCCEEDED"],
+    ]);
+  });
+
+  it("Mongo job records keep the submitted prompt once set; later status and billing saves never rewrite or remove it", async () => {
+    const memory = new MemoryMongoModels();
+    const jobs = new MongoSiteJobRepository(memory.asModels());
+    const created = new Date("2026-11-25T10:00:00.000Z");
+    const job = {
+      id: "job-history" as JobId, siteId, userId: ownerId, operation: "EDIT" as const, prompt: "Make the **hero** bigger", attachmentCount: 1,
+      status: "QUEUED" as const, stage: "QUEUED", provider: "mock", billingStatus: "NOT_CHARGED" as const, logicalCalls: 0, physicalRequests: 0,
+      retries: 0, modelOutputReceived: false, websiteGenerated: false, createdAt: created, updatedAt: created,
+    };
+    await jobs.save(job);
+    const { prompt: _prompt, attachmentCount: _count, ...withoutPrompt } = job;
+    void _prompt; void _count;
+    await jobs.save({ ...withoutPrompt, status: "FAILED", updatedAt: new Date("2026-11-25T10:01:00.000Z") });
+    expect(memory.jobRecords.get("job-history")).toMatchObject({ prompt: "Make the **hero** bigger", attachmentCount: 1, status: "FAILED" });
+    expect(await jobs.getById("job-history" as JobId)).toMatchObject({ prompt: "Make the **hero** bigger", attachmentCount: 1, status: "FAILED" });
+    await jobs.save({ ...job, prompt: "A later status save must not replace this", attachmentCount: 99, retries: 2, status: "SUCCEEDED" });
+    expect(await jobs.getById("job-history" as JobId)).toMatchObject({ prompt: "Make the **hero** bigger", attachmentCount: 1, retries: 2, status: "SUCCEEDED" });
   });
 });
 
@@ -815,6 +844,7 @@ describe("MongoDB Sites persistence", () => {
         "previousVersion",
         "sourceArtifactRef",
         "sourceManifestRef",
+        "sourceStorage",
         "status",
         "updatedAt",
         "versionNumber",
@@ -828,6 +858,15 @@ describe("MongoDB Sites persistence", () => {
     ).toEqual(
       [
         "cachedInputTokens",
+        "uncachedInputTokens",
+        "cacheWriteInputTokens",
+        "cacheWrite30mInputTokens",
+        "cacheWrite12hInputTokens",
+        "estimatedCacheReadCostUsd",
+        "estimatedCacheWriteCostUsd",
+        "providerServiceTier",
+        "providerCachePricingVersion",
+        "cacheCreditPolicy",
         "billableInputTokens",
         "billableOutputTokens",
         "billableTokens",
@@ -848,11 +887,15 @@ describe("MongoDB Sites persistence", () => {
         "logicalCalls",
         "model",
         "modelOutputReceived",
+        "attachmentCount",
+        "generationRequestId",
+        "generationFingerprint",
         "operation",
         "outputTokens",
         "ownerId",
         "physicalRequests",
         "projectId",
+        "prompt",
         "provider",
         "reasoningTokens",
         "retries",
@@ -1060,7 +1103,17 @@ describe("MongoDB Sites persistence", () => {
     const memory = new MemoryMongoModels();
     const projects = new MongoSiteProjectRepository(memory.asModels());
     await projects.save(project());
+    const jobs = new MongoSiteJobRepository(memory.asModels());
+    const submitted: SiteJob = { id: "delete-owned" as JobId, siteId, userId: ownerId, operation: "EDIT", prompt: "Owned private prompt", attachmentCount: 1,
+      status: "FAILED", stage: "FAILED", provider: "mock", billingStatus: "NOT_CHARGED", logicalCalls: 0, physicalRequests: 0, retries: 0,
+      modelOutputReceived: false, websiteGenerated: false, createdAt: new Date(), updatedAt: new Date() };
+    await jobs.save(submitted);
+    await jobs.save({ ...submitted, id: "foreign-owner" as JobId, userId: "other-owner" as UserId, prompt: "Foreign private prompt" });
+    await jobs.save({ ...submitted, id: "other-site" as JobId, siteId: "other-site" as SiteId });
     await deleteMongoSite(memory.asModels(), siteId, ownerId);
     await expect(projects.getById(siteId)).resolves.toBeUndefined();
+    await expect(jobs.getById(submitted.id)).resolves.toBeUndefined();
+    await expect(jobs.getById("foreign-owner" as JobId)).resolves.toMatchObject({ prompt: "Foreign private prompt" });
+    await expect(jobs.getById("other-site" as JobId)).resolves.toBeDefined();
   });
 });

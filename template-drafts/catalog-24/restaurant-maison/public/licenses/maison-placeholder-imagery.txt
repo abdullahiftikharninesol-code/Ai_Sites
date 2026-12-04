@@ -1,0 +1,21 @@
+Maison template — temporary placeholder imagery
+================================================
+
+Every file in public/images/ is a TEMPORARY PLACEHOLDER. None of them is a
+photograph, and none depicts a real restaurant, dish, venue or person.
+
+Origin
+  The images were drawn programmatically for GetChatly AI Sites with a seeded
+  HTML canvas script (geometric primitives, gradients and noise) and encoded
+  to WebP by Chromium. No third-party photographs, stock images, AI image
+  generation or traced artwork were used. Each file carries the visible mark
+  "PLACEHOLDER · REPLACE WITH LICENSED PHOTOGRAPHY".
+
+Rights
+  Created for and owned by the GetChatly AI Sites project. They may be
+  redistributed with this template for design review and development.
+
+Release requirement
+  Replace every placeholder with curator-approved, redistributable
+  photography before this template is published to the catalog, and update
+  template-assets.json with the verified source, author and license records.

@@ -1,0 +1,6 @@
+/* Readable control sizes and explicit focus survive template-specific styling. */
+label,button,header nav,.reserve,.header-cta,.footer-base,small{font-size:.875rem!important}input,textarea,select{font-size:1rem!important}p{font-size:1rem;line-height:1.65}.eyebrow,.kicker,.overline{font-size:.8rem!important}.catalog-demo{font-size:.875rem!important}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:5px}
+
+/* Readable text on each template surface. */
+.overline,.service-cards article>span,.service-detail article>div>span,.sector-grid article>span,.values>div>span{color:#826036}.metrics span,.service-cards p,.sector-grid p{color:#4a5862}footer .logo small{color:#b7c1c9}
+.page-hero .overline,.cta-band .overline{color:#d3b17c}

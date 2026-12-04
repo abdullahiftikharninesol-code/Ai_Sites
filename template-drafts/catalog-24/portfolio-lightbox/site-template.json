@@ -1,0 +1,88 @@
+{
+  "templateKey": "portfolio-lightbox",
+  "version": 1,
+  "name": "Lightbox",
+  "description": "A dark, gallery-led portfolio template for photographers, illustrators and visual artists, with a landscape gallery and caption-led collection pages.",
+  "categoryKey": "portfolio",
+  "subcategory": {
+    "key": "visual-gallery",
+    "name": "Visual gallery"
+  },
+  "displayOrder": 60,
+  "tags": [
+    "portfolio",
+    "gallery",
+    "photography",
+    "visual-art",
+    "dark",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "gallery",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Oswald with Dm Mono; self-hosted WOFF2",
+    "palette": [
+      "#17191b",
+      "#f4f3eb",
+      "#e5ed99"
+    ],
+    "hero": "edge-to-edge image gallery",
+    "navigation": "floating pill navigation",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "caption-led collection",
+      "The collection",
+      "View the gallery",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/collection",
+      "label": "The collection"
+    },
+    {
+      "path": "/gallery",
+      "label": "View the gallery"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

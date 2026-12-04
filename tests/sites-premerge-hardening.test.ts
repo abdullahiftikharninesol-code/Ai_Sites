@@ -33,7 +33,7 @@ describe("Sites pre-merge edge matrix", () => {
     expect(() => normalizePlaygroundPrompt(prompt)).toThrow(/3 to 20000/);
   });
 
-  it.each(["صمّم موقعاً لمقهى الندى", "🚀 Build a playful robotics portfolio"])(
+  it.each(["صمّم موقعاً لمقهى الندى", "🚀 Build a playful robotics portfolio", "  Build a website\nwith an original brief.  "])(
     "accepts Unicode and emoji prompts",
     (prompt) => expect(normalizePlaygroundPrompt(prompt)).toBe(prompt),
   );

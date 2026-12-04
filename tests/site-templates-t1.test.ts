@@ -87,8 +87,9 @@ class MemoryTemplateRepository implements SiteTemplateRepository {
   async listActiveTemplates(query: ActiveTemplateQuery) {
     this.listCalls += 1;
     const search = query.search?.toLowerCase();
-    const filtered = this.records
-      .filter((record) => record.status === "active")
+    const latest = new Map<string, SiteTemplate>();
+    for (const item of [...this.records].filter(record => record.status === "active").sort((left, right) => right.version - left.version)) if (!latest.has(item.templateKey)) latest.set(item.templateKey, item);
+    const filtered = [...latest.values()]
       .filter((record) => !query.categoryId || record.categoryId === query.categoryId)
       .filter((record) => query.tags.every((tag) => record.tags.includes(tag)))
       .filter(
@@ -100,9 +101,7 @@ class MemoryTemplateRepository implements SiteTemplateRepository {
       )
       .sort(
         (left, right) =>
-          right.updatedAt.getTime() - left.updatedAt.getTime() ||
-          left.templateKey.localeCompare(right.templateKey) ||
-          right.version - left.version,
+          (left.displayOrder ?? 1_000_001) - (right.displayOrder ?? 1_000_001) || left.templateKey.localeCompare(right.templateKey),
       );
     const start = (query.page - 1) * query.limit;
     return { items: filtered.slice(start, start + query.limit), total: filtered.length };
@@ -304,7 +303,6 @@ describe("Sites active template catalog", () => {
     const { service } = fixture();
     const result = await service.listActiveTemplates(query());
     expect(result.data.map((item) => item.templateKey)).toEqual([
-      "modern-saas",
       "clean-portfolio",
       "modern-saas",
     ]);
@@ -339,8 +337,8 @@ describe("Sites active template catalog", () => {
 
   it("returns stable page/limit pagination with a safe maximum", async () => {
     const { service } = fixture();
-    const result = await service.listActiveTemplates(query("page=2&limit=2"));
-    expect(result.pagination).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
+    const result = await service.listActiveTemplates(query("page=2&limit=1"));
+    expect(result.pagination).toEqual({ page: 2, limit: 1, total: 2, totalPages: 2 });
     expect(result.data).toHaveLength(1);
     expect(() => query("limit=101")).toThrow("limit must be between 1 and 100");
   });

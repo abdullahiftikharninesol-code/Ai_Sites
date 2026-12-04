@@ -1,0 +1,5 @@
+/* Readable control sizes and explicit focus survive template-specific styling. */
+label,button,header nav,.reserve,.header-cta,.footer-base,small{font-size:.875rem!important}input,textarea,select{font-size:1rem!important}p{font-size:1rem;line-height:1.65}.eyebrow,.kicker,.overline{font-size:.8rem!important}.catalog-demo{font-size:.875rem!important}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:5px}
+:root{--ember:#90391f}.eyebrow,.principles article>span,.visit-details>div>span{color:#84331e}.page-hero .eyebrow,.poster-scene .eyebrow{color:#edc591}.dish-feature>div p{color:#40382f}.mark{width:auto;font-size:1.5rem;letter-spacing:.02em}
+/* Readable text on each template surface. */
+.menu-group article p{color:#484d43}.reservation-intro .eyebrow{color:#edc591}

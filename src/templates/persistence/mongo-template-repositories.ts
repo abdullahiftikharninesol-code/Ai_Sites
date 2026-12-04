@@ -1,3 +1,5 @@
+import { templateCatalogPipeline } from "./template-catalog-pipeline.js";
+import { templateMetadata } from "../domain/template-metadata.js";
 import { ApplicationError } from "../../app/errors/application-error.js";
 import type {
   ActiveTemplateQuery,
@@ -7,6 +9,7 @@ import type {
   TemplateCategoryRegistrationRepository,
   TemplatePublicationRepository,
   TemplatePage,
+  TemplateVisibilityRepository,
 } from "../repositories.js";
 import type { SiteCategory, SiteTemplate } from "../domain/site-template.js";
 import {
@@ -17,44 +20,27 @@ import {
   type MongoTemplateModels,
 } from "./mongo-template-models.js";
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const readFailure = (message: string, cause: unknown): never => {
   throw new ApplicationError("PERSISTENCE_READ_FAILED", message, { cause });
 };
 
 export class MongoSiteTemplateRepository
-  implements SiteTemplateRepository, TemplatePublicationRepository, TemplateActivationRepository
+  implements SiteTemplateRepository, TemplatePublicationRepository, TemplateActivationRepository, TemplateVisibilityRepository
 {
   constructor(private readonly models: MongoTemplateModels) {}
 
   async listActiveTemplates(query: ActiveTemplateQuery): Promise<TemplatePage> {
     try {
-      const filter: Record<string, unknown> = { status: "active" };
-      if (query.categoryId) filter.categoryId = query.categoryId;
-      if (query.tags.length) filter.tags = { $all: [...query.tags] };
-      if (query.search) {
-        const pattern = new RegExp(escapeRegex(query.search), "i");
-        filter.$or = [
-          { name: pattern },
-          { description: pattern },
-          { templateKey: pattern },
-          { tags: pattern },
-        ];
-      }
-      const [records, total] = await Promise.all([
-        this.models.templates
-          .find(filter)
-          .sort({ updatedAt: -1, templateKey: 1, version: -1 })
-          .skip((query.page - 1) * query.limit)
-          .limit(query.limit)
-          .lean()
-          .exec(),
-        this.models.templates.countDocuments(filter).exec(),
-      ]);
+      const [result] = await this.models.templates.aggregate<{
+        items: MongoSiteTemplateRecord[];
+        totals: { total: number }[];
+        subcategories?: { _id: string; name: string; count: number }[];
+      }>(templateCatalogPipeline(query)).exec();
       return {
-        items: records.map(toTemplate),
-        total,
+        items: (result?.items ?? []).map(toTemplate),
+        total: result?.totals[0]?.total ?? 0,
+        subcategories: (result?.subcategories ?? []).map(facet => ({ key: facet._id, name: facet.name, count: facet.count })),
       };
     } catch (error) {
       return readFailure("Unable to read the site template catalog", error);
@@ -95,9 +81,53 @@ export class MongoSiteTemplateRepository
     }
   }
 
+  async listTemplateVersions(templateKey: string): Promise<readonly SiteTemplate[]> {
+    try {
+      const records = await this.models.templates.find({ templateKey }).sort({ version: 1 }).lean().exec();
+      return records.map(toTemplate);
+    } catch (error) {
+      return readFailure("Unable to read the site template versions", error);
+    }
+  }
+
+  async transitionTemplateStatus(
+    templateKey: string,
+    version: number,
+    from: "active" | "archived",
+    to: "active" | "archived",
+    updatedAt: Date,
+    expected?: { readonly id: string; readonly sourceSha256: string; readonly updatedAt: Date },
+  ): Promise<SiteTemplate | undefined> {
+    try {
+      // Only fully published versions move; drafts and partial records never do.
+      const record = await this.models.templates
+        .findOneAndUpdate(
+          {
+            templateKey,
+            version,
+            status: from,
+            ...(expected ? { _id: expected.id, updatedAt: expected.updatedAt } : {}),
+            sourceObject: { $exists: true },
+            sourceSha256: expected?.sourceSha256 ?? { $exists: true },
+            "previews.desktop": { $exists: true },
+            "previews.tablet": { $exists: true },
+            "previews.mobile": { $exists: true },
+          },
+          { $set: { status: to, updatedAt } },
+          { returnDocument: "after", runValidators: true },
+        )
+        .lean()
+        .exec();
+      return record ? toTemplate(record) : undefined;
+    } catch (error) {
+      throw new ApplicationError("TEMPLATE_PERSIST_FAILED", "Unable to change site template visibility", { cause: error });
+    }
+  }
+
   async createTemplateVersion(template: SiteTemplate): Promise<SiteTemplate> {
     try {
       const record = await this.models.templates.create({
+        ...templateMetadata(template),
         _id: template.id,
         templateKey: template.templateKey,
         version: template.version,

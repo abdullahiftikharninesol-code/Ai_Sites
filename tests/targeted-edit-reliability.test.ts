@@ -300,6 +300,23 @@ describe("Targeted Edit large application context", () => {
     return { requests, failure };
   }
 
+  it("supplies bundled image roles and font paths without licensing prose or binary contents", async () => {
+    const { requests } = await captureContext([
+      { path: "src/App.tsx", content: 'export const eventTitle = "Original event";' },
+      { path: "public/images/hero.webp", content: "BINARY_IMAGE_SENTINEL" },
+      { path: "public/fonts/editorial.woff2", content: "BINARY_FONT_SENTINEL" },
+      { path: "template-assets.json", content: JSON.stringify({ schemaVersion: 1, assets: [
+        { path: "public/images/hero.webp", type: "image", source: "SOURCE_PROSE_SENTINEL", author: "AUTHOR_PROSE_SENTINEL", license: "LicenseRef-Test", redistributionAllowed: true, role: "HERO" },
+        { path: "public/fonts/editorial.woff2", type: "font", source: "SOURCE_PROSE_SENTINEL", author: "AUTHOR_PROSE_SENTINEL", license: "LicenseRef-Test", redistributionAllowed: true },
+      ] }) },
+    ]);
+    expect(requests).toHaveLength(1);
+    const context = requests[0]!.messages.map(message => message.content).join("\n");
+    expect(context).toContain('"path":"/images/hero.webp","type":"image","role":"HERO"');
+    expect(context).toContain('"path":"/fonts/editorial.woff2","type":"font"');
+    expect(context).not.toMatch(/SOURCE_PROSE_SENTINEL|AUTHOR_PROSE_SENTINEL|BINARY_IMAGE_SENTINEL|BINARY_FONT_SENTINEL/);
+  });
+
   it.each([
     ["src/App.tsx", 21_572],
     ["src/App.jsx", 24_001],

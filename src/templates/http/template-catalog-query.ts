@@ -3,6 +3,7 @@ import { isSiteCatalogKey, isSiteCatalogTag } from "../domain/site-template.js";
 
 export interface TemplateCatalogQuery {
   readonly category?: string;
+  readonly subcategory?: string;
   readonly search?: string;
   readonly tags: readonly string[];
   readonly page: number;
@@ -30,6 +31,8 @@ const invalid = (message: string): never => {
 export function parseTemplateCatalogQuery(parameters: URLSearchParams): TemplateCatalogQuery {
   const category = parameters.get("category")?.trim();
   if (category && !isSiteCatalogKey(category)) invalid("category must be lowercase and URL-safe");
+  const subcategory = parameters.get("subcategory")?.trim();
+  if (subcategory && !isSiteCatalogKey(subcategory)) invalid("subcategory must be lowercase and URL-safe");
   const search = parameters.get("search")?.trim();
   if (search && search.length > 100) invalid("search must not exceed 100 characters");
   const tags = [
@@ -43,12 +46,16 @@ export function parseTemplateCatalogQuery(parameters: URLSearchParams): Template
   ];
   if (tags.length > 10 || tags.some((tag) => !isSiteCatalogTag(tag)))
     invalid("tags must contain at most 10 lowercase URL-safe values");
+  const page = integer(parameters.get("page"), 1, "page");
+  const limit = integer(parameters.get("limit"), 24, "limit", 100);
+  if (!Number.isSafeInteger((page - 1) * limit)) invalid("page exceeds the safe pagination range");
   return {
     ...(category ? { category } : {}),
+    ...(subcategory ? { subcategory } : {}),
     ...(search ? { search } : {}),
     tags,
-    page: integer(parameters.get("page"), 1, "page"),
-    limit: integer(parameters.get("limit"), 24, "limit", 100),
+    page,
+    limit,
   };
 }
 

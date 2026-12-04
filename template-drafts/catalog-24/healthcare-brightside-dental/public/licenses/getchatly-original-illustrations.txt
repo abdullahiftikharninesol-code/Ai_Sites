@@ -1,0 +1,6 @@
+Original code-drawn illustrations
+Copyright (c) 2026 GetChatly project contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of these illustrations and their source, to use, copy, modify, publish, distribute, sublicense, and/or sell copies, including repeated bundling in editable website-template source packages and customer websites, subject to inclusion of this notice.
+
+THE ILLUSTRATIONS ARE PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND. They depict fictional concepts, not real people, premises, menu service or clinical outcomes. Fonts retain their separate OFL licenses. No third-party pixels or paid image generation were used.

@@ -186,11 +186,11 @@ describe("Sites DB-driven credit billing", () => {
     });
   });
 
-  it("does not subtract Anthropic cached input", () => {
+  it("subtracts Anthropic reads from adapter-normalized total input", () => {
     expect(
       calculateBillableTokenUsage({
         provider: "anthropic",
-        inputTokens: 1_000,
+        inputTokens: 1_300,
         cachedInputTokens: 300,
         outputTokens: 500,
       }),

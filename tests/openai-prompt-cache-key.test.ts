@@ -73,8 +73,8 @@ describe("OpenAI bounded prompt cache identities", () => {
     for (const raw of [secret, source, "PRIVATE_SOURCE_MARKER", "PRIVATE_SYSTEM_PROMPT"])
       expect(mapped.prompt_cache_key).not.toContain(raw);
     expect(mapped.prompt_cache_key).toMatch(/^sites-[A-Za-z0-9_-]{43}$/);
-    expect(mapped.instructions).toBe("PRIVATE_SYSTEM_PROMPT");
-    expect(mapped.input).toEqual([{ role: "user", content: source }]);
+    expect(mapped.input[0]).toMatchObject({ role: "developer", content: [{ text: "PRIVATE_SYSTEM_PROMPT" }] });
+    expect(mapped.input.slice(1)).toEqual([{ role: "user", content: source }]);
   });
 
   it("uses only the intended identity, retaining cache reuse across variable prompts", () => {
@@ -96,7 +96,9 @@ describe("OpenAI bounded prompt cache identities", () => {
       promptCacheKey: normalIdentity,
     }, "low");
     expect(cacheKey).toBe(openAIPromptCacheKey(normalIdentity));
-    expect(cached).toEqual(uncached);
+    expect(cached.prompt_cache_options).toEqual({ mode: "explicit", ttl: "30m" });
+    expect(cached.input.slice(1)).toEqual(uncached.input.slice(1));
+    expect(cached.tools).toEqual(uncached.tools); expect(cached.text).toEqual(uncached.text); expect(cached.reasoning).toEqual(uncached.reasoning);
     expect(uncached.prompt_cache_key).toBeUndefined();
     expect(mapAgentRequest({ ...request, promptCacheKey: "" }).prompt_cache_key).toBeUndefined();
   });
@@ -147,7 +149,7 @@ describe("Targeted Edit cache-key regression through OpenAI mapping (no network)
               id: `offline-edit-${sent.length}`,
               model,
               output_text: JSON.stringify({ patches }),
-              usage: { input_tokens: 11, output_tokens: 22, total_tokens: 33 },
+              usage: { input_tokens: 11, input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 }, output_tokens: 22, total_tokens: 33 },
             };
           },
         } });

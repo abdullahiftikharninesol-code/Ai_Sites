@@ -1,0 +1,74 @@
+{
+  "templateKey": "ecommerce-store",
+  "version": 2,
+  "name": "Atelier",
+  "description": "A modern ecommerce storefront template for lifestyle and direct-to-consumer brands.",
+  "categoryKey": "ecommerce",
+  "subcategory": {
+    "key": "lifestyle-store",
+    "name": "Lifestyle store"
+  },
+  "displayOrder": 90,
+  "tags": [
+    "ecommerce",
+    "store",
+    "retail",
+    "shop",
+    "product",
+    "lifestyle",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "cart",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Bodoni Moda with Manrope; self-hosted WOFF2 and OFL notices",
+    "hero": "Oversized editorial collection title above a staggered three-object shelf"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/shop",
+      "label": "Shop"
+    },
+    {
+      "path": "/product",
+      "label": "Product"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    },
+    {
+      "path": "/cart",
+      "label": "Shopping bag"
+    }
+  ]
+}

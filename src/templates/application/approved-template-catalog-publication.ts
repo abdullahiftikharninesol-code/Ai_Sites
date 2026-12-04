@@ -1,3 +1,5 @@
+import { discoverCatalogTemplateKeys, validateCatalogTemplateKeys } from "./catalog-template-keys.js";
+import { templateMetadataMatches } from "../domain/template-metadata.js";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,10 +15,7 @@ import { loadTemplateManifest, type TemplateManifest } from "../publishing/templ
 import { templateObjectPaths, type TemplateObjectPaths } from "../publishing/template-object-paths.js";
 import { packageTemplateSource } from "../publishing/template-package.js";
 import { copyCleanTemplateSource, validateTemplateSource } from "../publishing/template-source.js";
-import {
-  APPROVED_TEMPLATE_KEYS,
-  EXPECTED_CATEGORY_BY_TEMPLATE,
-} from "./approved-template-catalog-registration.js";
+import { satisfiesApprovedManifestContract } from "./approved-template-catalog-registration.js";
 
 export type ArtifactPublicationState = "CREATED" | "MATCHED";
 
@@ -92,7 +91,7 @@ function immutableMetadataMatches(
     existing.description === manifest.description &&
     existing.categoryId === categoryId &&
     arraysMatch(existing.tags, manifest.tags) &&
-    routesMatch(existing.routes, manifest.routes)
+    routesMatch(existing.routes, manifest.routes) && templateMetadataMatches(existing, manifest)
   );
 }
 
@@ -131,27 +130,41 @@ export class ApprovedTemplateCatalogPublicationService {
     private readonly browserQA: TemplateBrowserQA = new PlaywrightTemplateBrowserQA(),
   ) {}
 
-  async publishAll(templatesRoot: string): Promise<ApprovedCatalogPublicationResult> {
-    const prepared = await this.#preflight(templatesRoot);
+  /** Read-only: every registration/metadata/category check publication performs before building. */
+  async preflight(templatesRoot: string, templateKeys?: readonly string[]): Promise<readonly { readonly templateKey: string; readonly version: number; readonly status: SiteTemplate["status"] }[]> {
+    const prepared = await this.#preflight(templatesRoot, validateCatalogTemplateKeys(templateKeys ?? await discoverCatalogTemplateKeys(templatesRoot)));
+    return prepared.map(item => ({ templateKey: item.manifest.templateKey, version: item.manifest.version, status: item.existing.status }));
+  }
+
+  async publishAll(templatesRoot: string, templateKeys?: readonly string[]): Promise<ApprovedCatalogPublicationResult> {
+    const prepared = await this.#preflight(templatesRoot, validateCatalogTemplateKeys(templateKeys ?? await discoverCatalogTemplateKeys(templatesRoot)));
+    // Check real storage before builds, uploads, activation or cache writes,
+    // including retries where source bytes already exist and would be reused.
+    await this.storage.assertSourcePrivacy?.();
     const summaries: ApprovedTemplatePublicationSummary[] = [];
     let uploadsCreated = 0;
     let matchingExistingObjects = 0;
 
-    for (const item of prepared) {
-      const summary = await this.#publishOne(item);
-      summaries.push(summary);
-      for (const state of [
-        summary.source,
-        summary.desktop,
-        summary.tablet,
-        summary.mobile,
-      ]) {
-        if (state === "CREATED") uploadsCreated++;
-        else matchingExistingObjects++;
+    try {
+      for (const item of prepared) {
+        const summary = await this.#publishOne(item);
+        summaries.push(summary);
+        for (const state of [
+          summary.source,
+          summary.desktop,
+          summary.tablet,
+          summary.mobile,
+        ]) {
+          if (state === "CREATED") uploadsCreated++;
+          else matchingExistingObjects++;
+        }
       }
+    } finally {
+      // A later failure (including uncertain activation readback) must not
+      // leave already-active versions hidden behind the previous generation.
+      await this.cache.invalidateTemplateCatalogCache();
     }
 
-    await this.cache.invalidateTemplateCatalogCache();
     return {
       templates: summaries,
       uploadsCreated,
@@ -161,20 +174,15 @@ export class ApprovedTemplateCatalogPublicationService {
     };
   }
 
-  async #preflight(templatesRoot: string): Promise<readonly PreparedTemplate[]> {
+  async #preflight(templatesRoot: string, templateKeys: readonly string[]): Promise<readonly PreparedTemplate[]> {
     const prepared: PreparedTemplate[] = [];
-    for (const templateKey of APPROVED_TEMPLATE_KEYS) {
+    for (const templateKey of templateKeys) {
       const directory = join(templatesRoot, templateKey);
       const manifest = await loadTemplateManifest(directory);
-      if (
-        manifest.templateKey !== templateKey ||
-        manifest.version !== 1 ||
-        manifest.status !== "draft" ||
-        manifest.categoryKey !== EXPECTED_CATEGORY_BY_TEMPLATE[templateKey]
-      )
+      if (!satisfiesApprovedManifestContract(templateKey, manifest))
         throw new ApplicationError(
           "APPROVED_TEMPLATE_MANIFEST_INVALID",
-          `Approved manifest ${templateKey} does not match the frozen publication contract`,
+          `Approved manifest ${templateKey} does not match the catalog publication contract`,
         );
       const category = await this.categories.findCategoryByKey(manifest.categoryKey);
       if (!category)
@@ -187,21 +195,21 @@ export class ApprovedTemplateCatalogPublicationService {
           "CATEGORY_INACTIVE",
           `Template category '${manifest.categoryKey}' is not active`,
         );
-      const existing = await this.templates.findTemplateVersion(templateKey, 1);
+      const existing = await this.templates.findTemplateVersion(templateKey, manifest.version);
       if (!existing)
         throw new ApplicationError(
           "TEMPLATE_NOT_FOUND",
-          `Existing draft template ${templateKey} v1 was not found`,
+          `Existing draft template ${templateKey} v${manifest.version} was not found`,
         );
       if (!immutableMetadataMatches(existing, manifest, category.id))
         throw new ApplicationError(
           "TEMPLATE_METADATA_CONFLICT",
-          `Template ${templateKey} v1 conflicts with approved metadata`,
+          `Template ${templateKey} v${manifest.version} conflicts with approved metadata`,
         );
       if (existing.status !== "active" && !draftIsClean(existing))
         throw new ApplicationError(
           "TEMPLATE_METADATA_CONFLICT",
-          `Template ${templateKey} v1 is not a clean draft or active publication`,
+          `Template ${templateKey} v${manifest.version} is not a clean draft or active publication`,
         );
       prepared.push({ directory, manifest, category, existing });
     }

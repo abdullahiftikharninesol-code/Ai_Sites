@@ -159,15 +159,15 @@ function fixture(values = manifests()) {
 }
 
 describe("Phase 4A approved template catalog registration", () => {
-  it("contains exactly the eight approved category definitions", () => {
+  it("retains the eight original categories and appends four primary categories", () => {
     expect(APPROVED_TEMPLATE_CATEGORIES.map((category) => category.categoryKey)).toEqual([
-      "saas", "agency", "portfolio", "business", "ecommerce", "restaurant", "real-estate", "healthcare",
+      "saas", "agency", "portfolio", "business", "ecommerce", "restaurant", "real-estate", "healthcare", "beauty-wellness", "education", "travel", "events",
     ]);
   });
 
   it("uses the deterministic category sort order", () => {
     expect(APPROVED_TEMPLATE_CATEGORIES.map((category) => category.sortOrder)).toEqual([
-      10, 20, 30, 40, 50, 60, 70, 80,
+      10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120,
     ]);
   });
 
@@ -182,22 +182,22 @@ describe("Phase 4A approved template catalog registration", () => {
     for (const key of APPROVED_TEMPLATE_KEYS) {
       const manifest = await loadTemplateManifest(resolve("templates", key));
       expect(manifest.templateKey).toBe(key);
-      expect(manifest.status).toBe("draft");
+      expect(["draft", "active"]).toContain(manifest.status);
     }
   });
 
   it("creates all missing categories", async () => {
     const h = fixture();
     const result = await h.service.register("templates");
-    expect(result.categoriesCreated).toBe(8);
-    expect(h.categories.records.size).toBe(8);
+    expect(result.categoriesCreated).toBe(12);
+    expect(h.categories.records.size).toBe(12);
   });
 
   it("maps the configured sort order onto created categories", async () => {
     const h = fixture();
     await h.service.register("templates");
     expect([...h.categories.records.values()].map((category) => category.sortOrder)).toEqual([
-      10, 20, 30, 40, 50, 60, 70, 80,
+      10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120,
     ]);
   });
 
@@ -223,14 +223,12 @@ describe("Phase 4A approved template catalog registration", () => {
     expect([...h.templates.records.values()].every((template) => template.status === "draft")).toBe(true);
   });
 
-  it("rejects an approved manifest that attempts to register active", async () => {
+  it("registers metadata as draft even when an authoring manifest is marked active", async () => {
     const values = manifests();
     values.set("modern-saas", { ...values.get("modern-saas")!, status: "active" });
     const h = fixture(values);
-    await expect(h.service.register("templates")).rejects.toMatchObject({
-      code: "APPROVED_TEMPLATE_MANIFEST_INVALID",
-    });
-    expect(h.categories.createCalls).toBe(0);
+    await h.service.register("templates");
+    expect(h.templates.records.get("modern-saas:1")?.status).toBe("draft");
   });
 
   it("does not persist sourceObject", async () => {
@@ -264,7 +262,7 @@ describe("Phase 4A approved template catalog registration", () => {
     await h.service.register("templates");
     const second = await h.service.register("templates");
     expect(second).toMatchObject({ categoriesCreated: 0, templatesCreated: 0, conflicts: 0 });
-    expect(h.categories.createCalls).toBe(8);
+    expect(h.categories.createCalls).toBe(12);
     expect(h.templates.createCalls).toBe(8);
   });
 
@@ -272,7 +270,7 @@ describe("Phase 4A approved template catalog registration", () => {
     const h = fixture();
     await h.service.register("templates");
     const second = await h.service.register("templates");
-    expect(second.categoriesExisting).toBe(8);
+    expect(second.categoriesExisting).toBe(12);
   });
 
   it("detects a material category conflict before writing", async () => {
@@ -384,4 +382,16 @@ describe("Phase 4A approved template catalog registration", () => {
       code: "APPROVED_TEMPLATE_MANIFEST_INVALID",
     });
   });
+  it("registers an explicit expanded catalog with arbitrary positive versions and optional metadata", async () => {
+    const values = manifests();
+    values.set("salon-editorial", { ...values.get("modern-saas")!, templateKey: "salon-editorial", version: 3, categoryKey: "beauty-wellness", subcategory: { key: "hair-salon", name: "Hair Salon" }, displayOrder: 7, capabilities: [{ key: "booking", mode: "demo" }], designProfile: { hero: "Editorial" } });
+    const h = fixture(values);
+    const selection = [...APPROVED_TEMPLATE_KEYS, "salon-editorial"];
+    await h.service.register("templates", selection);
+    expect(h.templates.records.get("salon-editorial:3")).toMatchObject({ version: 3, displayOrder: 7, subcategory: { key: "hair-salon", name: "Hair Salon" }, capabilities: [{ key: "booking", mode: "demo" }], designProfile: { hero: "Editorial" } });
+    await expect(h.service.register("templates", selection)).resolves.toMatchObject({ templatesCreated: 0, templatesExisting: 9 });
+    values.set("salon-editorial", { ...values.get("salon-editorial")!, displayOrder: 8 });
+    await expect(h.service.register("templates", selection)).rejects.toMatchObject({ code: "TEMPLATE_METADATA_CONFLICT" });
+  });
+
 });

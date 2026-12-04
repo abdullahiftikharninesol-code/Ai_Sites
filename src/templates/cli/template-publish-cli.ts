@@ -149,7 +149,7 @@ async function runLive(options: CliOptions): Promise<void> {
     const publisher = new TemplatePublisher(
       templates,
       categories,
-      new GoogleCloudTemplateArtifactStorage(config.templateGcsBucket),
+      new GoogleCloudTemplateArtifactStorage(config.templateGcsBucket, undefined, { sourceBucketName: config.templateSourceGcsBucket }),
       cache,
       new TrustedInternalTemplateBuildRunner(),
     );

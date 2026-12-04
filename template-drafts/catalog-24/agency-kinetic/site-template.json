@@ -1,0 +1,88 @@
+{
+  "templateKey": "agency-kinetic",
+  "version": 1,
+  "name": "Kinetic",
+  "description": "A bold multi-page agency template for brand, campaign and digital studios, with poster typography, a docked navigation bar and a browsable work archive.",
+  "categoryKey": "agency",
+  "subcategory": {
+    "key": "brand-campaigns",
+    "name": "Brand & campaign studio"
+  },
+  "displayOrder": 40,
+  "tags": [
+    "agency",
+    "branding",
+    "campaigns",
+    "creative",
+    "bold",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "gallery",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Syne with Dm Sans; self-hosted WOFF2",
+    "palette": [
+      "#f24b2d",
+      "#281317",
+      "#fff2c9"
+    ],
+    "hero": "type-led poster",
+    "navigation": "bottom navigation dock",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "work-first manifesto",
+      "Selected work",
+      "Open the archive",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/work",
+      "label": "Selected work"
+    },
+    {
+      "path": "/archive",
+      "label": "Open the archive"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

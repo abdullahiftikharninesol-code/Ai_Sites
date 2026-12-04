@@ -1,6 +1,6 @@
 import type { Connection } from "mongoose";
 import { MongoVercelIntegrationRepository, type VercelIntegrationRepository } from "../integrations/vercel/vercel-connection-repository.js";
-import { VercelConnectionService, VercelIntegrationError, VERCEL_DISCONNECT_CONFIRMATION } from "../integrations/vercel/vercel-connection-service.js";
+import { VercelConnectionService, VercelIntegrationError, VERCEL_DISCONNECT_CONFIRMATION, type VercelCredentialOptions } from "../integrations/vercel/vercel-connection-service.js";
 import { loadVercelIntegrationConfig, VERCEL_CALLBACK_PATH } from "../integrations/vercel/vercel-integration-config.js";
 import { handleVercelCallback } from "../integrations/vercel/vercel-integration-routes.js";
 import { createVercelOAuthClient, type VercelOAuthClient } from "../integrations/vercel/vercel-oauth-client.js";
@@ -36,8 +36,11 @@ export function productionVercelAccounts(connection: Connection, env: NodeJS.Pro
     invalidatePendingAuthorization: owner => repo().invalidatePendingAuthorization(owner),
     findActiveConnection: owner => repo().findActiveConnection(owner), findConnectionByConfiguration: id => repo().findConnectionByConfiguration(id),
     saveConnection: (record, fence) => repo().saveConnection(record, fence),
-    markDisconnected: (owner, id, now, token) => repo().markDisconnected(owner, id, now, token),
-    saveVerification: (owner, id, verification, token) => repo().saveVerification(owner, id, verification, token),
+    markDisconnected: (owner, id, now, generation) => repo().markDisconnected(owner, id, now, generation),
+    saveVerification: (owner, id, verification, generation) => repo().saveVerification(owner, id, verification, generation),
+    claimTokenRenewal: (...args) => repo().claimTokenRenewal(...args),
+    saveRenewedToken: (...args) => repo().saveRenewedToken(...args),
+    releaseTokenRenewal: (owner, leaseId) => repo().releaseTokenRenewal(owner, leaseId),
   }, config: () => loadVercelIntegrationConfig(env),
     oauth: dependencies.oauth ?? createVercelOAuthClient(providerFetch),
     ...(dependencies.now ? { now: dependencies.now } : {}),
@@ -61,7 +64,7 @@ export function productionVercelAccounts(connection: Connection, env: NodeJS.Pro
       try { await handle(context); } catch (error) {
         if (!(error instanceof VercelIntegrationError)) throw error;
         const status = error.code === "VERCEL_SITE_NOT_FOUND" ? 404 : error.code === "VERCEL_DISCONNECT_BLOCKED" ? 409
-          : ["VERCEL_INTEGRATION_NOT_CONFIGURED", "VERCEL_DISCONNECT_UNAVAILABLE"].includes(error.code) ? 503 : 500;
+          : ["VERCEL_INTEGRATION_NOT_CONFIGURED", "VERCEL_DISCONNECT_UNAVAILABLE", "VERCEL_TOKEN_RENEWAL_UNAVAILABLE"].includes(error.code) ? 503 : 500;
         json(context, status, { error: { code: error.code === "VERCEL_SITE_NOT_FOUND" ? "SITE_NOT_FOUND" : error.code, message: error.message } });
       }
     }),
@@ -90,7 +93,7 @@ export function productionVercelAccounts(connection: Connection, env: NodeJS.Pro
       await ready(); json(context, 200, await service.disconnect(context.ownerId, { allowActivePublishing: body.allowActivePublishing === true }));
     }),
   ];
-  return { routes, credentials: (ownerId: string) => service.credentials(ownerId), ready,
+  return { routes, credentials: (ownerId: string, options?: VercelCredentialOptions) => service.credentials(ownerId, options), ready,
     initialize: async () => { if (service.configuration().configured) await ready(); }, close: async () => {
     stopping = true; await Promise.allSettled([...pending]);
   } };

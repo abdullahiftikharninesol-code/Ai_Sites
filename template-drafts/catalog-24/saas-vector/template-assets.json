@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/ibm-plex-mono-latin-400-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/ibm-plex-mono@5.3.0; https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-5.3.0.tgz; SHA256 0840095faae86403735a8c04014b72cb29e7923646b222b360b7e8252932e4e3",
+      "author": "Ibm Plex Mono project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-mono-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-mono-latin-400-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/ibm-plex-mono@5.3.0; https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-5.3.0.tgz; SHA256 08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7",
+      "author": "Ibm Plex Mono project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-mono-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-mono-latin-700-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/ibm-plex-mono@5.3.0; https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-5.3.0.tgz; SHA256 2bb0d4c82652472446ed1a5a89a0553f2db1e4ea17cbda66a45e690899d83e91",
+      "author": "Ibm Plex Mono project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-mono-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-mono-latin-700-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/ibm-plex-mono@5.3.0; https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-5.3.0.tgz; SHA256 4f84d86cfd060f4ded334358ff8a4c81d4db2ed5addd568359d693f44a87765a",
+      "author": "Ibm Plex Mono project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-mono-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-sans-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/ibm-plex-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/ibm-plex-sans/-/ibm-plex-sans-5.3.0.tgz; SHA256 4363757d2695c7633f98472855849f7c30528eba869d7968ee35b58c87cf14c1",
+      "author": "Ibm Plex Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/ibm-plex-sans-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/ibm-plex-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/ibm-plex-sans/-/ibm-plex-sans-5.3.0.tgz; SHA256 e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
+      "author": "Ibm Plex Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/ibm-plex-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Vector; no external pixels, stock assets or generated photography; SHA256 d3e93ed90ff72430b573bc3d8f6f1a67d62ec7bb3a2b3d26bbb1d6252fbb1ce7",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Vector; no external pixels, stock assets or generated photography; SHA256 d3e93ed90ff72430b573bc3d8f6f1a67d62ec7bb3a2b3d26bbb1d6252fbb1ce7",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Vector; no external pixels, stock assets or generated photography; SHA256 d3e93ed90ff72430b573bc3d8f6f1a67d62ec7bb3a2b3d26bbb1d6252fbb1ce7",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Vector; no external pixels, stock assets or generated photography; SHA256 d3e93ed90ff72430b573bc3d8f6f1a67d62ec7bb3a2b3d26bbb1d6252fbb1ce7",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

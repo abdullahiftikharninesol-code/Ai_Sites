@@ -1,0 +1,58 @@
+{
+  "templateKey": "corporate-business",
+  "version": 3,
+  "name": "Meridian",
+  "description": "A professional multi-page corporate website for consulting, services and established businesses.",
+  "categoryKey": "business",
+  "subcategory": {
+    "key": "consulting",
+    "name": "Consulting & advisory"
+  },
+  "displayOrder": 70,
+  "tags": [
+    "business",
+    "corporate",
+    "consulting",
+    "professional-services",
+    "enterprise",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Dm Serif Display with Dm Sans; self-hosted WOFF2 and OFL notices",
+    "hero": "Editorial masthead with large serif proposition, offset brief and a wide architectural context band",
+    "navigation": "Two-tier advisory masthead with a clean wordmark and capability-led primary navigation"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/services",
+      "label": "Services"
+    },
+    {
+      "path": "/industries",
+      "label": "Industries"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

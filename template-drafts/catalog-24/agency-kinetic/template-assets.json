@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/syne-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/syne@5.3.0; https://registry.npmjs.org/@fontsource-variable/syne/-/syne-5.3.0.tgz; SHA256 68b623f0e45b905041b2edb9b2e4f563a505f13db1cd06b5f1946eb2e1f47048",
+      "author": "Syne project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/syne-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-sans-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/dm-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.0.tgz; SHA256 f1a235db5bcb8730707844188d35201ecdf63e56c5dcce97bab24a9c7066091d",
+      "author": "Dm Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/dm-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-sans-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/dm-sans@5.3.0; https://registry.npmjs.org/@fontsource-variable/dm-sans/-/dm-sans-5.3.0.tgz; SHA256 9fea608a947e67020c33cad9a6fe3d60c54119dfb8cff87768a8117a15ed7543",
+      "author": "Dm Sans project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/dm-sans-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Kinetic; no external pixels, stock assets or generated photography; SHA256 d7b507f78163c39189b48b245440279f6d1314ab67df06b67f2d9dd91c0a8fa4",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Kinetic; no external pixels, stock assets or generated photography; SHA256 d7b507f78163c39189b48b245440279f6d1314ab67df06b67f2d9dd91c0a8fa4",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Kinetic; no external pixels, stock assets or generated photography; SHA256 d7b507f78163c39189b48b245440279f6d1314ab67df06b67f2d9dd91c0a8fa4",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Kinetic; no external pixels, stock assets or generated photography; SHA256 d7b507f78163c39189b48b245440279f6d1314ab67df06b67f2d9dd91c0a8fa4",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

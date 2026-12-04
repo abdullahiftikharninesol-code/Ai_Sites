@@ -52,6 +52,15 @@ export function broadFunctionalEditChangesStyle(instruction: string): boolean {
 const STYLE_INTENT =
   /\b(colou?rs?|theme|dark|light|palette|visual|visuals|font|fonts|typograph\w*|spacing|style|styles|styling|css|background|accent|uppercase|lowercase|capitali[sz]\w*|bold|italic|round\w*|shadow|border|margin|padding|size|sizes|larger|smaller|contrast)\b/i;
 
+const NAMED_COLOUR =
+  /\b(?:red|orange|yellow|green|teal|cyan|turquoise|blue|navy|indigo|purple|violet|lilac|lavender|pink|magenta|maroon|burgundy|brown|beige|cream|ivory|black|white|gr[ae]y|gold|golden|silver|charcoal)\b|(?:^|\s)#[\da-f]{3,8}\b/i;
+
+/** Colour/palette requests (named, hex or generic) need the stylesheet's design tokens. Quoted copy is ignored. */
+export function isColourEdit(actionable: string): boolean {
+  const unquoted = actionable.replace(/["“][^"”]*["”]/g, "");
+  return NAMED_COLOUR.test(unquoted) || /\b(?:colou?rs?|palette|accent|theme)\b/i.test(unquoted);
+}
+
 /**
  * The verbatim `:root` rule blocks of a stylesheet too large to send whole: they
  * hold the design tokens a colour or theme edit must change, and every byte is
@@ -175,6 +184,38 @@ function occurrences(haystack: string, needle: string): number {
   return count;
 }
 
+/** Copy-only requests name their subject before the copy field. Match module
+ * names, rather than treating the replacement prose as source-search terms.
+ * Unresolved subjects or additional operations retain the general selection.
+ * This selects roots only: adaptive selection still follows their dependencies.
+ */
+function copySubjectFiles(instruction: string, files: readonly EditContextFile[]): readonly EditContextFile[] | undefined {
+  const field = "(?:descriptions?|summar(?:y|ies)|biograph(?:y|ies)|copy|text|headlines?|headings?|titles?|paragraphs?)";
+  const request = new RegExp(`^\\s*(?:please\\s+)?(?:update|rewrite|change|set)\\s+([^.!?;\\n]+?\\b${field})(?:\\s+(?:to|with)\\s+([^.!?;\\n]+))?\\s*$`, "i")
+    .exec(instruction.replace(/(?:[.!?]\s*)+$/, ""));
+  if (!request || /\b(?:update|rewrite|change|set|replace|add|remove|implement|make|adjust)\b/i.test(request[1]! + " " + (request[2] ?? "")) ||
+    /\b(?:and|also|plus|then|but)\b/i.test(request[2] ?? "")) return undefined;
+  // Complex coordination is deliberately left to general selection; do not
+  // accidentally interpret only the last noun in a list as the whole request.
+  if (/[,]|\b(?:or|also|plus|then|but|as well as)\b/i.test(request[1]!) ||
+    [...request[1]!.matchAll(/\band\b/gi)].length > [...request[1]!.matchAll(new RegExp(`\\b${field}\\b`, "gi"))].length) return undefined;
+  const subjects = [...request[1]!.matchAll(new RegExp(`\\b([\\w-]+)\\s+${field}\\b`, "gi"))].map(match => match[1]!);
+  // "product and service descriptions" names both subjects. A compound item
+  // name such as "Check-up and exam treatment summary" still names treatment.
+  for (const match of request[1]!.matchAll(new RegExp(`\\b([\\w-]+)\\s+and\\s+(?:the\\s+)?[\\w-]+\\s+${field}\\b`, "gi")))
+    if (!new RegExp(`^${field}$`, "i").test(match[1]!)) subjects.push(match[1]!);
+  if (!subjects.length || subjects.some(subject => STOPWORDS.has(subject.toLowerCase()))) return undefined;
+  const groups = subjects.map(subject => {
+    const stem = subject.toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
+    return files.filter(file => /\.[jt]sx?$/.test(file.path) && file.path.split("/").at(-1)!.replace(/\.[^.]+$/, "").toLowerCase().includes(stem));
+  });
+  // A component name alone does not identify the owner of its copy: it may
+  // receive data from an unrelatedly named parent (e.g. a course/menu view).
+  // Narrow only when each subject also has a matching exported data module.
+  const ownsData = (file: EditContextFile) => /\.[jt]s$/.test(file.path) && /\bexport\s+(?:const|let)\s+[\w$]+\s*=\s*(?:\[|\{)/.test(file.content);
+  return groups.every(group => group.some(ownsData)) ? [...new Set(groups.flat())] : undefined;
+}
+
 /**
  * Picks the editable files a targeted edit plausibly needs, by inspecting the
  * instruction against the actual source. Deterministic on purpose: no model call
@@ -188,18 +229,32 @@ export function selectEditContextFiles(
 ): EditContextSelection {
   const entryPath = options.entryPath ?? "src/App.tsx";
   const maxFiles = options.maxFiles ?? 8;
-  const styleIntent = STYLE_INTENT.test(instruction) &&
+  // Preservation clauses describe protected design, not requested stylesheet edits.
+  // Use the same actionable-clause rule as parseEditRequirements.
+  const actionable = instruction.replace(/\b(?:keep|preserve|retain|without changing)\b[^.!?;\n]*/gi, "");
+  // A colour named outright ("use deep green", "#166534") is style intent too;
+  // quoted replacement copy is not ("change the title to "Green energy"").
+  const styleIntent = (STYLE_INTENT.test(actionable) || isColourEdit(actionable)) &&
     (!options.includeAllEditable || broadFunctionalEditChangesStyle(instruction));
-  const phrases = phrasesFrom(instruction);
-  const terms = termsFrom(instruction);
+  const phrases = phrasesFrom(actionable);
+  const terms = termsFrom(actionable.replace(/\b(?:src|public)\/[\w./-]+/g, ""));
+  const requirements = parseEditRequirements(instruction);
+  const rename = requirements.rename;
+  const scope = requirements.scope;
+  const copyRoots = !styleIntent && !rename && !options.includeAllEditable &&
+    !scope?.functional && !scope?.navigation && !scope?.contact && !scope?.brand
+    ? copySubjectFiles(actionable, files) : undefined;
 
   // The Sites baseline stylesheet names nearly every UI concept (.button, .hero,
   // .card), so term matching always drags it in — at several thousand tokens.
   // It earns its place only on explicit style intent; otherwise the compact
   // design-system summary tells the model what the tokens are.
   const candidates = files.filter((file) => file.path !== BASELINE_STYLESHEET);
+  const explicitStyles = styleIntent ? files.filter(file => file.path.endsWith(".css") && actionable.includes(file.path)) : [];
 
   const scored = candidates.map((file) => {
+    if (file.path.endsWith(".css") && (!styleIntent && !(rename && containsRenameLiteral(file.content, rename.oldLiteral)) ||
+      explicitStyles.length > 0 && !explicitStyles.includes(file))) return { file, score: 0 };
     const haystack = file.content.toLowerCase();
     let score = 0;
     for (const phrase of phrases) score += occurrences(haystack, phrase.toLowerCase()) * 10;
@@ -220,7 +275,11 @@ export function selectEditContextFiles(
   const reason: EditContextSelection["reason"] =
     matched.length > 0 ? "matched" : styleIntent ? "style" : "fallback";
 
-  if (options.includeAllEditable) {
+  if (copyRoots) {
+    // Keep every resolved subject, including multi-file requests. Budget checks
+    // must reject an oversized request rather than silently omit one subject.
+    for (const file of copyRoots) add(file);
+  } else if (options.includeAllEditable) {
     for (const file of candidates) add(file);
   } else if (matched.length > 0) {
     for (const entry of [...matched].sort((a, b) => b.score - a.score).slice(0, maxFiles))
@@ -234,10 +293,9 @@ export function selectEditContextFiles(
   add(files.find((file) => file.path === entryPath));
 
   // Style work needs the stylesheets, including the Sites baseline that holds the tokens.
-  if (styleIntent) for (const file of files) if (isStylesheet(file.path)) add(file);
+  if (styleIntent) for (const file of explicitStyles.length ? explicitStyles : files) if (isStylesheet(file.path)) add(file);
 
   // Explicit literal rename coverage (including casing variants) may exceed the ranked-file limit.
-  const rename = parseEditRequirements(instruction).rename;
   if (rename) for (const file of files)
     if (isEditableRequirementPath(file.path) && containsRenameLiteral(file.content, rename.oldLiteral)) add(file);
 

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/oswald-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/oswald@5.3.0; https://registry.npmjs.org/@fontsource-variable/oswald/-/oswald-5.3.0.tgz; SHA256 bd73278ee0c50041b91b4c03d1229e35b501637f46b6409e7da2d3a758446ea5",
+      "author": "Oswald project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/oswald-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-mono-latin-400-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/dm-mono@5.3.0; https://registry.npmjs.org/@fontsource/dm-mono/-/dm-mono-5.3.0.tgz; SHA256 350b68680c016cf06d06516eeaebf341979b250cd023b0d35a795e62f6f471fd",
+      "author": "Dm Mono project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/dm-mono-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/dm-mono-latin-400-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/dm-mono@5.3.0; https://registry.npmjs.org/@fontsource/dm-mono/-/dm-mono-5.3.0.tgz; SHA256 e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e",
+      "author": "Dm Mono project authors; see copyright in bundled OFL notice",
+      "license": "public/licenses/dm-mono-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/hero.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Lightbox; no external pixels, stock assets or generated photography; SHA256 e3d6fdd9d91ce84adba6060ac4ab23b40d5d536bff32cf59ce12d664ab94bdb2",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/detail-1.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Lightbox; no external pixels, stock assets or generated photography; SHA256 758e261b7ad682e14e023832edd8cb3cd009b69121f84ef44cb96fd7ec77fd3c",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-2.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Lightbox; no external pixels, stock assets or generated photography; SHA256 8e606e3ffb20c0b5a9dbf8e50a08f07b748268a6abc021007bbed89e27cfa675",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/detail-3.svg",
+      "type": "image",
+      "source": "Original code-drawn SVG artwork authored for Lightbox; no external pixels, stock assets or generated photography; SHA256 59a5127ce9d3a1cd2e9d513388cbaa28126d0bb64a265c23fa388e8155397185",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

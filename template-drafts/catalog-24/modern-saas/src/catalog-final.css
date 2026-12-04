@@ -1,0 +1,6 @@
+/* Readable control sizes and explicit focus survive template-specific styling. */
+label,button,header nav,.reserve,.header-cta,.footer-base,small{font-size:.875rem!important}input,textarea,select{font-size:1rem!important}p{font-size:1rem;line-height:1.65}.eyebrow,.kicker,.overline{font-size:.8rem!important}.catalog-demo{font-size:.875rem!important}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:5px}
+
+/* Readable text on each template surface. */
+.trust-strip p,.workflow-board__header>div>span,.kanban-column>span,.avatar-row em,.insight-panel__top>small,.insight-score>span,.price>span,.pricing-disclaimer,.message-stack small,.insights-visual__score>span,.included-strip small,.team-grid article>span,.form-card small{color:#526075}.status-pill{color:#1e6e3c}.cta-panel .eyebrow--light,.cta-panel>div>p{color:#fff}
+.workflow-board__header span:first-child{color:#526075}.status-pill{color:#1e6e3c!important}.cta-panel p:not(.eyebrow){color:#fff}

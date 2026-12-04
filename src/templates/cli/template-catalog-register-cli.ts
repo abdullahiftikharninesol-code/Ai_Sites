@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { resolveCatalogSelection } from "../application/approved-catalog-lineup.js";
+import { parseCatalogCliArguments } from "./catalog-cli-arguments.js";
 import { loadConfig } from "../../app/config/environment.js";
 import { ApplicationError } from "../../app/errors/application-error.js";
 import { loadPersistenceConfig } from "../../persistence/persistence-config.js";
@@ -50,10 +51,32 @@ function printResult(
 }
 
 async function main(): Promise<void> {
-  if (process.argv.length > 2) throw new Error("This command does not accept arguments");
+  const args = parseCatalogCliArguments(process.argv.slice(2), { allowDryRun: true });
+  // Validate the local selection before any database connection is opened.
+  const selection = await resolveCatalogSelection(args.root, args.templateKeys);
+  console.info(`catalog root: ${args.root}`);
+  console.info(`approved lineup: ${selection.lineup ? `${selection.lineup.length} templates` : "ABSENT (directory discovery)"}`);
+  console.info(`selected templates: ${selection.templateKeys.length}`);
   const persistence = loadPersistenceConfig();
   const config = loadConfig();
   const mongo = getSharedMongoConnection(persistence.databaseUri);
+  if (args.dryRun) {
+    // Preflight: reads categories and template versions, reports conflicts, writes nothing.
+    try {
+      await connectMongo(mongo);
+      const models = createMongoTemplateModels(mongo.connection, { readOnly: true });
+      const registration = new ApprovedTemplateCatalogRegistrationService(new MongoSiteCategoryRepository(models), new MongoSiteTemplateRepository(models),
+        { invalidateTemplateCatalogCache: () => Promise.reject(new Error("dry run must not invalidate the cache")) });
+      const result = await registration.register(args.root, selection.templateKeys, { dryRun: true });
+      console.info("DRY RUN: no database, cache or storage writes were made");
+      for (const category of result.categories) console.info(`category ${category.categoryKey}: ${category.created ? "would create" : "existing"}`);
+      for (const template of result.templates) console.info(`template ${template.templateKey} v${template.version}: ${template.created ? "would create draft" : `existing (${template.status})`}`);
+      console.info(`conflicts: ${result.conflicts}`);
+    } finally {
+      await disconnectMongo(mongo);
+    }
+    return;
+  }
   const redis = new SharedRedisConnection({ ...(config.redisUrl ? { url: config.redisUrl } : {}) });
   try {
     await connectMongo(mongo);
@@ -68,7 +91,7 @@ async function main(): Promise<void> {
         invalidateTemplateCatalogCache: () => cache.requireTemplateCatalogCacheInvalidation(),
       },
     );
-    const result = await registration.register(resolve("templates"));
+    const result = await registration.register(args.root, selection.templateKeys);
     const catalog = new TemplateCatalogService(
       templates,
       categories,
@@ -77,7 +100,7 @@ async function main(): Promise<void> {
     );
     const publicCategories = await catalog.listActiveCategories();
     const publicTemplates = await catalog.listActiveTemplates({ tags: [], page: 1, limit: 100 });
-    printResult(result, publicCategories.data.length, publicTemplates.data.length);
+    printResult(result, publicCategories.data.length, publicTemplates.pagination.total);
   } finally {
     await redis.close();
     await disconnectMongo(mongo);

@@ -1,0 +1,69 @@
+/* Brightside design tokens. Change palette, type or shape here; components only use these. */
+:root {
+  /* Brand palette */
+  --porcelain: #f8fafb;
+  --white: #ffffff;
+  --mist: #eaf2f3;
+  --teal: #0b4f5c;
+  --teal-deep: #083d47;
+  --teal-mid: #2f7480;
+  --aqua: #5fd3c6;
+  --aqua-soft: #e1f6f3;
+  --aqua-light: #a9efe6;
+  --sand: #f3e3cf;
+  --sand-soft: #fbf3e9;
+  --coral: #e8603c; /* decorative accents, icons and large display only (3.4:1 on white) */
+  --coral-cta: #bf4526; /* buttons and small text: 5.1:1 with white */
+  --coral-cta-hover: #a53b20;
+  --coral-soft: #fdece6;
+
+  /* Roles */
+  --surface: var(--porcelain);
+  --text: #17323a;
+  --text-muted: #4a6168;
+  --heading: var(--teal-deep);
+  --line: #d7e3e6;
+  --line-strong: #a9bfc4;
+  --danger: #b3261e;
+  --focus: var(--teal);
+  --focus-halo: rgb(95 211 198 / 0.55);
+
+  /* Typography */
+  --font-display: "Outfit", "Brightside Display Fallback", system-ui, sans-serif;
+  --font-text: "Atkinson Hyperlegible", "Brightside Text Fallback", system-ui, sans-serif;
+  --size-small: 0.9375rem; /* 15px */
+  --size-body: 1.0625rem; /* 17px */
+  --size-lede: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);
+  --size-h4: 1.1875rem;
+  --size-h3: clamp(1.3rem, 1.2rem + 0.45vw, 1.55rem);
+  --size-h2: clamp(1.85rem, 1.4rem + 1.8vw, 2.85rem);
+  --size-h1: clamp(2.35rem, 1.6rem + 3vw, 4.1rem);
+
+  /* Shape */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 28px;
+  --radius-xl: 40px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 1px 2px rgb(8 61 71 / 0.06), 0 8px 24px -12px rgb(8 61 71 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(8 61 71 / 0.05), 0 24px 48px -20px rgb(8 61 71 / 0.28);
+
+  /* Space and layout */
+  --gutter: clamp(1rem, 0.4rem + 2.6vw, 3rem);
+  --section: clamp(3.5rem, 2.4rem + 4.5vw, 6.5rem);
+  --max: 1240px;
+  --header-h: 76px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --fast: 180ms;
+}
+
+/* Dark (teal) surfaces swap the focus ring to aqua so it stays visible. */
+.on-dark,
+.home-hero,
+.band--teal,
+.site-footer,
+.care-plan {
+  --focus: var(--aqua);
+}

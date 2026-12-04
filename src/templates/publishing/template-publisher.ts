@@ -1,3 +1,4 @@
+import { templateMetadata } from "../domain/template-metadata.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -76,6 +77,7 @@ export class TemplatePublisher {
   ) {}
 
   async publish(input: PublishTemplateInput): Promise<TemplatePublicationResult> {
+    if (!input.dryRun) await this.storage.assertSourcePrivacy?.();
     const temporaryRoot = await mkdtemp(join(tmpdir(), "sites-template-publisher-"));
     try {
       const manifest = await loadTemplateManifest(input.directory);
@@ -141,6 +143,7 @@ export class TemplatePublisher {
 
       const now = new Date();
       const template: SiteTemplate = {
+        ...templateMetadata(manifest),
         id: randomUUID(),
         templateKey: manifest.templateKey,
         version: manifest.version,

@@ -21,7 +21,7 @@ export interface SitesVersionHttpOptions {
   readonly shutdownTimeoutMs?: number;
 }
 
-/** Authenticated production HTTP boundary; history/restore routes are not mounted. */
+/** Authenticated production HTTP boundary with explicit route registrations only. */
 export class SitesVersionHttpServer {
   readonly #authUser;
   readonly #routes;
@@ -168,6 +168,22 @@ export class SitesVersionHttpServer {
         INVALID_REQUEST: { status: 400, message: "Invalid request" },
         DEV_JOB_BUSY: { status: 409, message: "Project operation in progress" },
         REQUEST_TOO_LARGE: { status: 413, message: "Request is too large" },
+        PROJECT_STORAGE_UNAVAILABLE: { status: 503, message: "Durable project storage is not ready" },
+        ARTIFACT_INTEGRITY_FAILED: { status: 422, message: "Saved source failed integrity verification" },
+        ARTIFACT_NOT_FOUND: { status: 404, message: "Saved snapshot is unavailable" },
+        ARTIFACT_PATH_INVALID: { status: 400, message: "Invalid project artifact path" },
+        ARTIFACT_CONFLICT: { status: 409, message: "Immutable project artifact already exists" },
+        PROJECT_EXECUTION_UNAVAILABLE: { status: 503, message: "Isolated project execution is not ready" },
+        PROJECT_OPERATION_BUSY: { status: 409, message: "Project operation capacity reached" },
+        REQUEST_ID_CONFLICT: { status: 409, message: "Request identity belongs to different instructions" },
+        JOB_NOT_FOUND: { status: 404, message: "Job not found" },
+        USER_ASSET_NOT_FOUND: { status: 404, message: "Image not found" },
+        SUBSCRIPTION_REQUIRED: { status: 402, message: "A paid subscription is required to use Sites" },
+        VALIDATION_FAILED: { status: 400, message: "Invalid request" },
+        TEMPLATE_NOT_FOUND: { status: 404, message: "Template not found" },
+        ROLLBACK_UNAVAILABLE: { status: 409, message: "No previous version is available" },
+        ROLLBACK_SOURCE_UNAVAILABLE: { status: 422, message: "Previous source is unavailable" },
+        VERSION_CONFLICT: { status: 409, message: "Project version changed" },
       };
       const publicCode =
         typeof code === "string" && Object.hasOwn(errors, code) ? code : "REQUEST_FAILED";

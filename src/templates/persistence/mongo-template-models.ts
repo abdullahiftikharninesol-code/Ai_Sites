@@ -1,3 +1,4 @@
+import { templateMetadata, type TemplateMetadata, type TemplateSubcategory, type TemplateCapability, type TemplateDesignProfile } from "../domain/template-metadata.js";
 import { randomUUID } from "node:crypto";
 import { Schema, type Connection, type Model } from "mongoose";
 import {
@@ -11,7 +12,7 @@ import {
   type SiteTemplateStatus,
 } from "../domain/site-template.js";
 
-export interface MongoSiteTemplateRecord {
+export interface MongoSiteTemplateRecord extends TemplateMetadata {
   _id: string;
   templateKey: string;
   version: number;
@@ -52,6 +53,10 @@ const routeSchema = new Schema<SiteTemplateRoute>(
   { _id: false, versionKey: false, strict: "throw" },
 );
 
+const metadataOptions = { _id: false, versionKey: false, strict: "throw" } as const;
+const subcategorySchema = new Schema<TemplateSubcategory>({ key: { type: String, required: true }, name: { type: String, required: true } }, metadataOptions);
+const capabilitySchema = new Schema<TemplateCapability>({ key: { type: String, required: true }, mode: { type: String, required: true, enum: ["demo", "integration"] }, integration: String }, metadataOptions);
+const designProfileSchema = new Schema<TemplateDesignProfile>({ typography: String, palette: { type: [String], default: undefined }, hero: String, navigation: String, imagery: String, sections: { type: [String], default: undefined } }, metadataOptions);
 const templateSchema = new Schema<MongoSiteTemplateRecord>(
   {
     _id: { type: String, required: true, immutable: true, default: () => randomUUID() },
@@ -60,6 +65,10 @@ const templateSchema = new Schema<MongoSiteTemplateRecord>(
     name: { type: String, required: true, maxlength: 120 },
     description: { type: String, required: true, maxlength: 2_000 },
     categoryId: { type: String, required: true, maxlength: 128 },
+    subcategory: { type: subcategorySchema, default: undefined },
+    displayOrder: { type: Number, min: 0, max: 1_000_000 },
+    capabilities: { type: [capabilitySchema], default: undefined },
+    designProfile: { type: designProfileSchema, default: undefined },
     tags: { type: [String], required: true, default: [] },
     status: { type: String, required: true, enum: SITE_TEMPLATE_STATUSES, default: "draft" },
     routes: { type: [routeSchema], required: true },
@@ -84,10 +93,12 @@ const templateSchema = new Schema<MongoSiteTemplateRecord>(
 );
 templateSchema.index({ templateKey: 1, version: 1 }, { unique: true });
 templateSchema.index({ status: 1 });
+templateSchema.index({ status: 1, templateKey: 1, version: -1 });
+templateSchema.index({ "subcategory.key": 1 });
 templateSchema.index({ categoryId: 1 });
 templateSchema.index({ updatedAt: -1 });
 templateSchema.pre("validate", function validateTemplateDocument() {
-  validateSiteTemplate(toTemplate(this));
+  validateSiteTemplate(toTemplate(this.toObject<MongoSiteTemplateRecord>()));
 });
 
 const categorySchema = new Schema<MongoSiteCategoryRecord>(
@@ -112,6 +123,7 @@ categorySchema.pre("validate", function validateCategoryDocument() {
 
 export function toTemplate(record: MongoSiteTemplateRecord): SiteTemplate {
   return {
+    ...templateMetadata(record),
     id: String(record._id),
     templateKey: record.templateKey,
     version: record.version,
@@ -146,13 +158,20 @@ export function toCategory(record: MongoSiteCategoryRecord): SiteCategory {
   };
 }
 
-export function createMongoTemplateModels(connection: Connection): MongoTemplateModels {
+export function createMongoTemplateModels(connection: Connection, options: { readonly readOnly?: boolean } = {}): MongoTemplateModels {
+  // Model initialization itself can create collections/indexes. Preflight uses
+  // separate models on the same collections, with all automatic DDL disabled.
+  // Keep ordinary registration/startup initialization unchanged.
+  const suffix = options.readOnly ? "ReadOnly" : "";
+  const schemaFor = <T>(schema: Schema<T>): Schema<T> => options.readOnly
+    ? schema.clone().set("autoCreate", false).set("autoIndex", false).set("autoSearchIndex", false)
+    : schema;
   return {
     templates:
-      (connection.models.SitesTemplate as Model<MongoSiteTemplateRecord> | undefined) ??
-      connection.model<MongoSiteTemplateRecord>("SitesTemplate", templateSchema),
+      (connection.models[`SitesTemplate${suffix}`] as Model<MongoSiteTemplateRecord> | undefined) ??
+      connection.model<MongoSiteTemplateRecord>(`SitesTemplate${suffix}`, schemaFor(templateSchema)),
     categories:
-      (connection.models.SitesCategory as Model<MongoSiteCategoryRecord> | undefined) ??
-      connection.model<MongoSiteCategoryRecord>("SitesCategory", categorySchema),
+      (connection.models[`SitesCategory${suffix}`] as Model<MongoSiteCategoryRecord> | undefined) ??
+      connection.model<MongoSiteCategoryRecord>(`SitesCategory${suffix}`, schemaFor(categorySchema)),
   };
 }

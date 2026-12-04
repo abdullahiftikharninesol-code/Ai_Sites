@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!dist/
+!dist/**
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*credential*.json

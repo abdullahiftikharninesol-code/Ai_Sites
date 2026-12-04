@@ -1,0 +1,111 @@
+{
+  "templateKey": "healthcare-brightside-dental",
+  "version": 1,
+  "name": "Brightside Dental",
+  "description": "A bright, welcoming dental practice template with a treatment finder, transparent illustrative pricing, clinician profiles, a new-patient guide and a multi-step appointment-request flow.",
+  "categoryKey": "healthcare",
+  "subcategory": {
+    "key": "dental",
+    "name": "Dental practice"
+  },
+  "displayOrder": 150,
+  "tags": [
+    "healthcare",
+    "dental",
+    "dentist",
+    "clinic",
+    "orthodontics",
+    "appointments",
+    "light",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "tabs",
+      "mode": "demo"
+    },
+    {
+      "key": "accordion",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "gallery",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "multi-step",
+      "mode": "demo"
+    },
+    {
+      "key": "checklist",
+      "mode": "demo"
+    },
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Outfit headings with Atkinson Hyperlegible body text, self-hosted WOFF2",
+    "palette": [
+      "#f8fafb porcelain",
+      "#0b4f5c deep teal",
+      "#5fd3c6 aqua",
+      "#f3e3cf sand",
+      "#e8603c coral",
+      "#bf4526 coral (accessible CTA)"
+    ],
+    "hero": "Rounded deep-teal hero with a capsule-framed practice image and an overlapping appointment-request card",
+    "navigation": "Logo left, centred navigation, phone and coral booking button; slide-down menu sheet and fixed call/book bar on mobile",
+    "imagery": "Original self-hosted editorial SVG illustrations; fictional people and premises; no photographic claims",
+    "sections": [
+      "Hero with booking card",
+      "Trust",
+      "Treatments",
+      "First visit",
+      "Team",
+      "Testimonials",
+      "Location and hours",
+      "Appointment call to action"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/treatments",
+      "label": "Treatments"
+    },
+    {
+      "path": "/pricing",
+      "label": "Pricing & Insurance"
+    },
+    {
+      "path": "/team",
+      "label": "Team"
+    },
+    {
+      "path": "/new-patients",
+      "label": "New Patients"
+    },
+    {
+      "path": "/book",
+      "label": "Book"
+    }
+  ]
+}

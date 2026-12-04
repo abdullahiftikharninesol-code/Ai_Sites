@@ -8,6 +8,7 @@ import type {
 import { isApprovedAgentTool } from "../tool-catalog.js";
 import { projectOpenAISchema } from "../../sites/domain/site-plan-schema.js";
 import { openAIPromptCacheKey } from "./prompt-cache-key.js";
+import { openAICacheUsage, supportsExplicitOpenAICache, type OpenAICacheDetails } from "./cache-accounting.js";
 
 export interface OpenAIFunctionTool {
   readonly type: "function";
@@ -25,6 +26,7 @@ export interface OpenAIResponseRequest {
   readonly store: false;
   readonly parallel_tool_calls: true;
   readonly prompt_cache_key?: string;
+  readonly prompt_cache_options?: { readonly mode: "explicit"; readonly ttl: "30m" };
   readonly max_output_tokens?: number;
   readonly reasoning?: { readonly effort: string };
   readonly text?: {
@@ -43,11 +45,12 @@ export interface OpenAIResponseLike {
   readonly output_text?: string;
   readonly status?: string;
   readonly incomplete_details?: { readonly reason?: string };
+  readonly service_tier?: string;
   readonly usage?: {
     readonly input_tokens?: number;
     readonly output_tokens?: number;
     readonly total_tokens?: number;
-    readonly input_tokens_details?: { readonly cached_tokens?: number };
+    readonly input_tokens_details?: OpenAICacheDetails;
     readonly output_tokens_details?: { readonly reasoning_tokens?: number };
   };
 }
@@ -72,7 +75,9 @@ function userInputItem(
   request: AgentRequest,
   position: number,
 ): OpenAIInputItem {
-  if (message.imageParts?.length) {
+  const boundary = request.cachePrefixChars;
+  const split = supportsExplicitOpenAICache(request.model) && position === 0 && message.role === "user" && boundary !== undefined && Number.isInteger(boundary) && boundary > 0 && boundary < message.content.length;
+  if (message.imageParts?.length && !split) {
     return {
       role: message.role,
       content: [
@@ -84,14 +89,7 @@ function userInputItem(
       ],
     };
   }
-  const boundary = request.cachePrefixChars;
-  if (
-    position !== 0 ||
-    message.role !== "user" ||
-    boundary === undefined ||
-    boundary <= 0 ||
-    boundary >= message.content.length
-  )
+  if (!split || boundary === undefined)
     return { role: message.role, content: message.content };
   return {
     role: message.role,
@@ -101,6 +99,7 @@ function userInputItem(
         text: message.content.slice(0, boundary),
         prompt_cache_breakpoint: { mode: "explicit" },
       },
+      ...(message.imageParts ?? []).map(part => ({ type: "input_image", image_url: `data:${part.mimeType};base64,${Buffer.from(part.data).toString("base64")}` })),
       { type: "input_text", text: message.content.slice(boundary) },
     ],
   };
@@ -111,6 +110,10 @@ export function mapAgentRequest(
   reasoningEffort?: string,
 ): OpenAIResponseRequest {
   const input: OpenAIInputItem[] = [];
+  const nativeCache = supportsExplicitOpenAICache(request.model);
+  if (nativeCache && request.systemInstructions) input.push({ role: "developer", content: [{ type: "input_text", text: request.systemInstructions,
+    ...(request.promptCacheKey ? { prompt_cache_breakpoint: { mode: "explicit" } } : {}) }] });
+  const historyStart = input.length;
   for (const message of request.messages) {
     if (message.role === "tool") {
       if (!message.toolCallId)
@@ -133,11 +136,11 @@ export function mapAgentRequest(
         });
       continue;
     }
-    if (message.role !== "system") input.push(userInputItem(message, request, input.length));
+    if (message.role !== "system") input.push(userInputItem(message, request, input.length - historyStart));
   }
   return {
     model: request.model,
-    ...(request.systemInstructions ? { instructions: request.systemInstructions } : {}),
+    ...(!nativeCache && request.systemInstructions ? { instructions: request.systemInstructions } : {}),
     input,
     tools: (request.tools ?? []).map(mapToolDefinition),
     store: false,
@@ -145,6 +148,7 @@ export function mapAgentRequest(
     ...(request.promptCacheKey
       ? { prompt_cache_key: openAIPromptCacheKey(request.promptCacheKey) }
       : {}),
+    ...(nativeCache && request.promptCacheKey ? { prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const } } : {}),
     ...(request.maxOutputTokens ? { max_output_tokens: request.maxOutputTokens } : {}),
     ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
     ...(request.responseContract?.type === "JSON_SCHEMA"
@@ -195,6 +199,8 @@ export function normalizeOpenAIResponse(
     });
   }
   const usage = response.usage;
+  if (supportsExplicitOpenAICache(response.model) && usage && usage.input_tokens_details?.cached_tokens === undefined)
+    throw new ApplicationError("BILLING_USAGE_UNAVAILABLE", "OpenAI did not report cached-read usage; refusing ambiguous credit accounting");
   const incomplete = response.status === "incomplete";
   return {
     id: response.id,
@@ -203,6 +209,7 @@ export function normalizeOpenAIResponse(
     toolCalls,
     usage: {
       inputTokens: usage?.input_tokens ?? 0,
+      ...openAICacheUsage(response.model, usage?.input_tokens ?? 0, usage?.input_tokens_details, response.service_tier),
       ...(usage?.input_tokens_details?.cached_tokens !== undefined
         ? { cachedInputTokens: usage.input_tokens_details.cached_tokens }
         : {}),

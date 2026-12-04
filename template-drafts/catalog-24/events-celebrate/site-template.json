@@ -1,0 +1,88 @@
+{
+  "templateKey": "events-celebrate",
+  "version": 1,
+  "name": "Celebrate",
+  "description": "An invitation-style template for celebrations and private event weekends, with a weekend schedule, story panels and a multi-step RSVP preview.",
+  "categoryKey": "events",
+  "subcategory": {
+    "key": "celebration",
+    "name": "Celebrations & private events"
+  },
+  "displayOrder": 240,
+  "tags": [
+    "events",
+    "celebration",
+    "party",
+    "rsvp",
+    "invitation",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "rsvp",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Bodoni Moda with Manrope; self-hosted WOFF2",
+    "palette": [
+      "#fff0ed",
+      "#641d3c",
+      "#f4c65b"
+    ],
+    "hero": "framed floral invitation",
+    "navigation": "invitation-style navigation",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "personal invitation and weekend",
+      "The weekend",
+      "Send a little yes",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/weekend",
+      "label": "The weekend"
+    },
+    {
+      "path": "/rsvp",
+      "label": "Send a little yes"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

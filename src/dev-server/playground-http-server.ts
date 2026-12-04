@@ -51,7 +51,8 @@ export function normalizePlaygroundPrompt(value: unknown): string {
     throw Object.assign(new Error("prompt must contain 3 to 20000 characters"), {
       code: "INVALID_REQUEST",
     });
-  return value.trim();
+  // Validate non-whitespace content without rewriting the text persisted in history.
+  return value;
 }
 
 const readJson = async (req: IncomingMessage) => {
@@ -118,6 +119,8 @@ const safeError = (error: unknown) => {
     "ROLLBACK_SOURCE_UNAVAILABLE",
     "UNSAFE_TEMPLATE_SOURCE",
     "MANIFEST_INVALID",
+    "TEMPLATE_ASSET_MANIFEST_INVALID",
+    "TEMPLATE_ASSET_BUDGET_EXCEEDED",
   ]);
   const code =
     typeof value.code === "string" && allowed.has(value.code) ? value.code : "DEV_REQUEST_FAILED";
@@ -398,7 +401,7 @@ export class PlaygroundHttpServer {
         requireSitesSubscription(req.user);
         const body = await readJson(req),
           prompt = this.#prompt(body.prompt);
-        const job = this.service.generate(
+        const job = await this.service.generateRequest(
           ownerId,
           prompt,
           this.#attachmentIds(body.attachments),
@@ -412,7 +415,7 @@ export class PlaygroundHttpServer {
         return this.#json(res, 200, { sites: await this.service.listSites(ownerId) });
       let match = /^\/api\/dev\/jobs\/([^/]+)$/.exec(path);
       if (method === "GET" && match) {
-        const job = this.service.getJob(ownerId, match[1]!);
+        const job = await this.service.getGenerationJob(ownerId, match[1]!);
         if (!job)
           return this.#json(res, 404, { error: { code: "NOT_FOUND", message: "Job not found" } });
         return this.#json(res, 200, { ...job, events: undefined });
@@ -498,7 +501,7 @@ export class PlaygroundHttpServer {
       if (method === "DELETE" && match)
         return this.#json(res, 200, await this.service.deleteSite(ownerId, match[1]!));
       if (method === "GET" && match)
-        return this.#json(res, 200, await this.service.siteDetail(ownerId, match[1]!));
+        return this.#json(res, 200, await this.service.siteDetail(ownerId, match[1]!, url.searchParams.get("historyCursor") ?? undefined, url.searchParams.get("historyLimit") ?? undefined));
       this.#json(res, 404, {
         error: { code: "NOT_FOUND", message: "Development endpoint not found" },
       });

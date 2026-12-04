@@ -1,0 +1,4 @@
+import React from 'react';
+import {Link} from 'react-router-dom';
+import {site} from '../data/site.js';
+export function Home(){return <><section className="hero-lightbox"><div className="gallery-intro"><p className="eyebrow">{site.eyebrow}</p><h1>{site.title[0]}<br/><em>{site.title[1]}</em></h1><p>{site.lede}</p></div><div className="lightbox-panorama"><img src="/images/hero.svg" alt={'Original concept artwork for '+site.name}/><Link className="button" to={site.flowPath}>Open the gallery</Link></div><p className="image-caption">Original vector study · Architecture, landscape and quiet observation</p></section><section className="lightbox-index"><p className="eyebrow">The collection</p>{site.items.map((x,i)=><Link to={site.path} key={x.title}><img src={'/images/detail-'+(i+1)+'.svg'} alt={'Original visual study: '+x.title}/><h2>{x.title}</h2><p>{x.category}</p></Link>)}</section></>;}

@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-400-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible 5.3.0 (npm registry, latin subset; tarball sha512-Sp8Ve8+rQmENY2Lv02VH7sLpntzTTvnncnJMTbRE7DX6TLxGraN4ykZfzaUWIoCFmaomwkvNiqmlPkrKBuDoSA==), built from Google Fonts Atkinson Hyperlegible v12; designed by Applied Design Works for the Braille Institute",
+      "author": "Braille Institute of America, Inc.",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-400-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible 5.3.0 (npm registry, latin subset; tarball sha512-Sp8Ve8+rQmENY2Lv02VH7sLpntzTTvnncnJMTbRE7DX6TLxGraN4ykZfzaUWIoCFmaomwkvNiqmlPkrKBuDoSA==), built from Google Fonts Atkinson Hyperlegible v12; designed by Applied Design Works for the Braille Institute",
+      "author": "Braille Institute of America, Inc.",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/atkinson-hyperlegible-latin-700-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource/atkinson-hyperlegible 5.3.0 (npm registry, latin subset; tarball sha512-Sp8Ve8+rQmENY2Lv02VH7sLpntzTTvnncnJMTbRE7DX6TLxGraN4ykZfzaUWIoCFmaomwkvNiqmlPkrKBuDoSA==), built from Google Fonts Atkinson Hyperlegible v12; designed by Applied Design Works for the Braille Institute",
+      "author": "Braille Institute of America, Inc.",
+      "license": "public/licenses/atkinson-hyperlegible-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/outfit-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/outfit 5.3.0 (npm registry, latin wght subset; tarball sha512-fPb5XnYK0k7SbR++HEmm4+ZqDszmLKQ+sPRUr8oQ/KNC0vy6r6hazJFe8iYozv4cqlHbvJ/JECkJWrfDodUMVQ==), built from Google Fonts Outfit v15; upstream https://github.com/Outfitio/Outfit-Fonts",
+      "author": "The Outfit Project Authors",
+      "license": "public/licenses/outfit-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/consultation-room-1200.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/consultation-room-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/family-corner-1200.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/family-corner-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/hero-reception-1000.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/hero-reception-600.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/practice-exterior-1200.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/practice-exterior-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/team-brennan-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "TEAM"
+    },
+    {
+      "path": "public/images/team-ellis-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "TEAM"
+    },
+    {
+      "path": "public/images/team-marin-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "TEAM"
+    },
+    {
+      "path": "public/images/team-okafor-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "TEAM"
+    },
+    {
+      "path": "public/images/team-raman-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "TEAM"
+    },
+    {
+      "path": "public/images/treatment-room-1200.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/treatment-room-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/waiting-lounge-1200.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/waiting-lounge-640.svg",
+      "type": "image",
+      "source": "Original SVG illustration authored in code for this template; no external images or generated photography",
+      "author": "GetChatly project contributors",
+      "license": "public/licenses/getchatly-original-illustrations.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    }
+  ]
+}

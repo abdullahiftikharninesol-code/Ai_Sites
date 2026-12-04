@@ -1,7 +1,7 @@
 import { ApplicationError } from "../../app/errors/application-error.js";
 import { estimateTokensConservative } from "../../agents/budget/token-estimator.js";
 import { mapEditRepository, renderEditRepositoryMap, type EditMappedFile, type EditSourceRegion } from "./edit-repository-map.js";
-import { BASELINE_STYLESHEET, designTokenExcerpt, isBroadFunctionalEdit, selectEditContextFiles, type EditContextFile } from "./edit-context-selection.js";
+import { BASELINE_STYLESHEET, designTokenExcerpt, isBroadFunctionalEdit, isColourEdit, selectEditContextFiles, type EditContextFile } from "./edit-context-selection.js";
 import { parseEditRequirements } from "./edit-requirements.js";
 
 export const EDIT_CONTEXT_POLICY = Object.freeze({ fullFilePreferenceBytes: 128 * 1024, defaultInputTokens: 32_000,
@@ -16,10 +16,12 @@ export interface AdaptiveEditContext {
   readonly parseMisses: number;
   readonly usesRegions: boolean;
   readonly styleIntent: boolean;
+  /** Supporting modules left out to fit a content edit; listed in the map, never patchable. */
+  readonly omittedPaths?: readonly string[];
 }
 export function editContextFailure(reason: string, paths: readonly string[], limit: number): ApplicationError {
   return new ApplicationError("AGENT_RUN_BUDGET_EXCEEDED",
-    `Required edit context could not be assembled safely (${reason}). Simplify the request or split the affected module; no AI request was sent.`,
+    `Required edit context could not be assembled safely (${reason}; budget ${limit} bytes). Edit one named section or content group at a time, or name the relevant source file. No AI request was sent.`,
     { metadata: { failureStage: "REQUEST_VALIDATION", validationCheck: "edit.context", reason, paths, ...(paths.length === 1 ? { path: paths[0] } : {}), maxContextBytes: limit } });
 }
 const words = (text: string) => [...new Set(text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])]
@@ -43,15 +45,22 @@ export function selectAdaptiveEditContext(input: {
   const budget = Math.min(input.maxBytes, (input.maxInputTokens ?? EDIT_CONTEXT_POLICY.defaultInputTokens) * 3);
   const map = mapEditRepository(input.files, input.existingPaths);
   const byPath = new Map(map.files.map(file => [file.path, file]));
-  const terms = words(input.instruction), requirements = parseEditRequirements(input.instruction);
+  const actionable = input.instruction.replace(/\b(?:keep|preserve|retain|without changing)\b[^.!?;\n]*/gi, "");
+  const terms = words(actionable.replace(/\b(?:src|public)\/[\w./-]+/g, "")), requirements = parseEditRequirements(input.instruction);
   const broad = isBroadFunctionalEdit(input.instruction);
+  const colourEdit = isColourEdit(actionable);
   const selection = selectEditContextFiles(input.instruction, input.files, { maxFiles: input.maxFiles ?? 8, includeAllEditable: broad });
   const nonBaseline = map.files.filter(file => file.path !== BASELINE_STYLESHEET);
   const small = nonBaseline.reduce((bytes, file) => bytes + Buffer.byteLength(file.content), 0) <= 24_000;
   let roots = (small ? nonBaseline : selection.selected.map(file => byPath.get(file.path)!)).filter(Boolean);
-  if (selection.styleIntent) roots = [...new Set([...roots, ...map.files.filter(file => file.path.endsWith(".css"))])];
+  const explicitStyles = selection.styleIntent ? map.files.filter(file => file.path.endsWith(".css") && actionable.includes(file.path)) : [];
+  if (selection.styleIntent) roots = [...new Set([...roots, ...selection.selected.filter(file => file.path.endsWith(".css")).map(file => byPath.get(file.path)!)])];
   if (requirements.rename) roots = [...new Set([...roots, ...map.files.filter(file => file.content.toLowerCase().includes(requirements.rename!.oldLiteral.toLowerCase()))])];
-  const functional = requirements.scope?.functional || broad || /\b(?:calculat\w*|pric\w*|discount\w*|compar\w*|logic|state|routes?|navigation|components?)\b/i.test(input.instruction);
+  const functional = requirements.scope?.functional || broad || /\b(?:calculat\w*|pric\w*|discount\w*|compar\w*|logic|state|routes?|navigation|components?)\b/i.test(actionable);
+  // A file-only request has an exact source target. The repository map
+  // supplies orientation without pulling unrelated rendering/forms into scope.
+  const explicitFiles = map.files.filter(file => actionable.includes(file.path));
+  if (explicitFiles.length && !functional && !requirements.rename && /\bonly\b/i.test(actionable)) roots = explicitFiles;
   if (functional && !roots.some(file => /\.[jt]sx?$/.test(file.path))) {
     const code = nonBaseline.filter(file => /\.[jt]sx?$/.test(file.path));
     if (!code.length) throw editContextFailure("APPLICATION_SOURCE_MISSING", [], budget);
@@ -71,11 +80,83 @@ export function selectAdaptiveEditContext(input: {
     const file = byPath.get(queue[i]!)!;
     for (const item of file.imports) {
       if (item.specifier.startsWith(".") && !item.target) throw editContextFailure("LOCAL_IMPORT_SOURCE_MISSING", [file.path, item.specifier], budget);
-      if (item.target?.endsWith(".css") && !selection.styleIntent && !requirements.rename) continue;
+      if (item.target?.endsWith(".css") && !selection.styleIntent &&
+        !(requirements.rename && byPath.get(item.target)?.content.toLowerCase().includes(requirements.rename.oldLiteral.toLowerCase()))) continue;
+      if (item.target?.endsWith(".css") && explicitStyles.length && !explicitStyles.some(style => style.path === item.target)) continue;
       if (item.target && byPath.has(item.target) && unrelatedView(item.target)) continue;
       if (item.target && byPath.has(item.target) && !needed.has(item.target)) { needed.add(item.target); queue.push(item.target); }
     }
   }
+  // A plain content edit (copy, headings, contact details) roots at the files the
+  // request points to. Imported modules are supporting context: when they cannot
+  // all fit, omit the least relevant, largest ones (they stay listed in the
+  // repository map and are NOT patchable) instead of refusing the request.
+  // Roots, styles, functional/broad edits and renames keep the strict behavior.
+  // Only modules the matched content does not use are omittable. For the primary
+  // roots (those the request matches most strongly, ties included) anything bound
+  // by their finest matching regions, and everything those modules import, stays
+  // mandatory; a primary root with no matching region keeps all its imports.
+  // Shared data embedded in the edited content is therefore never dropped.
+  const rootPaths = new Set(roots.map(file => file.path));
+  const contentEdit = !functional && !broad && !requirements.rename;
+  const mandatory = new Set<string>();
+  const keep = (path: string): void => {
+    if (mandatory.has(path) || !byPath.has(path)) return;
+    mandatory.add(path);
+    for (const item of byPath.get(path)!.imports) if (item.target) keep(item.target);
+  };
+  // A caller naming two files requested both: neither is optional supporting
+  // context, even when another root has a stronger homepage relevance score.
+  for (const file of explicitFiles) keep(file.path);
+  // Rarer request terms are more specific ("footer" in one layout outweighs
+  // "phone" in every form), so primary roots use inverse document frequency.
+  // A requested new value ('to "…"') cannot exist in the source yet, so it never
+  // locates content. "Home page" names the Home/Index view and heading intent
+  // names <h1>-<h6> markup, the same conventions the patch resolver and
+  // completion checks use.
+  const newValueWords = new Set([...actionable.matchAll(/\b(?:to|with|say|says|read|reads)\s+["“]([^"”]+)["”]/gi)].flatMap(match => words(match[1]!)));
+  const locating = terms.filter(term => !newValueWords.has(term));
+  const homeIntent = /\bhome\s*page\b|\blanding page\b/i.test(actionable);
+  // A headline, hero or page title is the page's <h1>; a generic "heading" may be any level.
+  const headingMarkup = /\b(?:headline|hero|title)\b/i.test(actionable) ? /<h1[\s>]/ : /\bheading\b/i.test(actionable) ? /<h[1-6][\s>]/ : undefined;
+  const fileWords = new Map(nonBaseline.map(file => [file.path, new Set(words(`${file.path} ${file.content}`))]));
+  const frequency = new Map(locating.map(term => [term, [...fileWords.values()].filter(set => set.has(term)).length]));
+  const rootScore = (file: EditMappedFile) => (homeIntent && /(?:^|\/)(?:Home|Index|Landing)(?:Page)?\.[jt]sx?$/i.test(file.path) ? 1_000 : 0) +
+    locating.reduce((score, term) => score + (fileWords.get(file.path)?.has(term) ? 1 / frequency.get(term)! : 0), 0);
+  const strongest = Math.max(0, ...roots.map(rootScore));
+  const regionMatches = (text: string) => relevance(text, locating) > 0 || headingMarkup?.test(text) === true;
+  const primary = new Set(roots.filter(file => strongest === 0 || rootScore(file) >= strongest - 1e-9).map(file => file.path));
+  if (contentEdit) for (const root of roots.filter(file => primary.has(file.path))) {
+    const matched = syntaxRegions(root).filter(region => regionMatches(root.content.slice(region.start, region.end)));
+    const leaves = matched.filter(region => !matched.some(other => other !== region && other.start >= region.start && other.end <= region.end));
+    const used = leaves.length ? new Set(leaves.flatMap(region => region.references)) : undefined;
+    for (const item of root.imports) if (item.target && (!used || !item.bindings.length || item.bindings.some(name => used.has(name)))) keep(item.target);
+  }
+  // Omission order: supporting modules first, then non-primary roots; within each,
+  // least relevant then largest. Primary roots and mandatory modules never.
+  const ordered = (paths: readonly string[], score: (file: EditMappedFile) => number) => paths.map(path => byPath.get(path)!)
+    .map(file => ({ path: file.path, score: score(file), bytes: Buffer.byteLength(file.content) }))
+    .sort((a, b) => a.score - b.score || b.bytes - a.bytes || a.path.localeCompare(b.path)).map(item => item.path);
+  const omittable = (path: string) => !primary.has(path) && !mandatory.has(path) && !path.endsWith(".css");
+  const prunable = contentEdit ? [
+    ...ordered([...needed].filter(path => !rootPaths.has(path) && omittable(path)), file => relevance(`${file.path} ${file.exports.join(" ")} ${file.content}`, terms)),
+    ...ordered([...needed].filter(path => rootPaths.has(path) && omittable(path)), rootScore),
+  ] : [];
+  const omitted: string[] = [];
+  for (;;) {
+    try {
+      const assembled = assemble(needed);
+      return omitted.length ? { ...assembled, omittedPaths: omitted } : assembled;
+    } catch (error) {
+      const reason = error instanceof ApplicationError ? error.metadata?.reason : undefined;
+      if (!prunable.length || (reason !== "REQUIRED_SOURCE_EXCEEDS_CONTEXT_LIMIT" && reason !== "EDIT_CONTEXT_EXCEEDS_LIMIT")) throw error;
+      const path = prunable.shift()!;
+      needed.delete(path);
+      omitted.push(path);
+    }
+  }
+
+  function assemble(needed: ReadonlySet<string>): AdaptiveEditContext {
   const requiredFiles = map.files.filter(file => needed.has(file.path));
   const repositoryMap = renderEditRepositoryMap(map, Math.min(EDIT_CONTEXT_POLICY.repositoryMapMaxBytes, Math.max(500, Math.floor(budget * .12))), [...needed]);
   const available = budget - Buffer.byteLength(repositoryMap) - 1_200;
@@ -107,7 +188,9 @@ export function selectAdaptiveEditContext(input: {
       if (file.path.endsWith(".css")) {
         const tokens = designTokenExcerpt(file.content);
         const matched = candidates.filter(region => relevance(region.name, terms) > 0 || requirements.rename && file.content.slice(region.start, region.end).includes(requirements.rename.oldLiteral));
-        const chosen = matched.length ? matched : candidates.filter(region => /:root/.test(region.name));
+        // Colour requests always need the :root design tokens that hold the palette.
+        const rootTokens = candidates.filter(region => /:root/.test(region.name));
+        const chosen = matched.length ? [...new Set([...matched, ...(colourEdit ? rootTokens : [])])] : rootTokens;
         if (!chosen.length && selection.styleIntent && !tokens) throw editContextFailure("STYLE_SOURCE_UNCERTAIN", [file.path], budget);
         for (const region of chosen) add(file, region);
         continue;
@@ -174,4 +257,5 @@ export function selectAdaptiveEditContext(input: {
   if (functional && !files.some(file => /\.[jt]sx?$/.test(file.path))) throw editContextFailure("APPLICATION_SOURCE_MISSING", [...needed], budget);
   return { repositoryMap, files, relevantPaths: [...needed], estimatedTokens: estimateTokensConservative(repositoryMap + files.map(file => file.content).join("\n")),
     parseHits: map.parseHits, parseMisses: map.parseMisses, usesRegions: files.some(file => !file.full), styleIntent: selection.styleIntent };
+  }
 }

@@ -1,5 +1,6 @@
 import type { DeploymentId, JobId, SiteId, UserId, VersionId } from "../../shared/types.js";
 import type { SiteSpec } from "./site-spec.js";
+import type { CacheUsage } from "../../agents/cache-usage.js";
 
 export const SITE_PROJECT_STATUSES = ["DRAFT", "ACTIVE", "ARCHIVED"] as const;
 export type SiteProjectStatus = (typeof SITE_PROJECT_STATUSES)[number];
@@ -30,6 +31,7 @@ export interface SiteVersion {
   readonly versionNumber: number;
   readonly parentVersionId?: VersionId;
   readonly sourceArtifactRef: string;
+  readonly sourceSha256?: string;
   readonly sourceManifestRef?: string;
   readonly assetManifestArtifactRef?: string;
   readonly buildArtifactRef?: string;
@@ -66,11 +68,18 @@ export type SiteJobStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CAN
  */
 export type SiteJobBillingStatus = "NOT_CHARGED" | "PENDING" | "CHARGED" | "FAILED";
 
-export interface SiteJob {
+export interface SiteJob extends CacheUsage {
+  readonly cacheCreditPolicy?: string;
   readonly id: JobId;
   readonly siteId: SiteId;
   readonly userId: UserId;
   readonly operation: SiteJobOperation;
+  /** The user's exact submitted text (generation brief or edit instruction), shown as the editor's prompt history. */
+  readonly prompt?: string;
+  /** Images the user attached to that prompt. */
+  readonly attachmentCount?: number;
+  readonly generationRequestId?: string;
+  readonly generationFingerprint?: string;
   readonly status: SiteJobStatus;
   readonly stage: string;
   readonly provider: string;

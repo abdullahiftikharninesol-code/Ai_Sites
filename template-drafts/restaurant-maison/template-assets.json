@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "path": "public/fonts/cormorant-garamond-latin-wght-italic.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/cormorant-garamond 5.3.0 (npm registry, latin wght subset; tarball sha512-rgZJ/5w3hi60swAPnrOXpZf5wEH6NTrvm4H8D9Y4b1QIFUqlX14eM3QTMU/eAznjfh0eXpO1QUqsFhiy58aoMg==), built from Google Fonts Cormorant Garamond v21; upstream https://github.com/CatharsisFonts/Cormorant",
+      "author": "The Cormorant Project Authors (Christian Thalmann, Catharsis Fonts)",
+      "license": "public/licenses/cormorant-garamond-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/cormorant-garamond-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/cormorant-garamond 5.3.0 (npm registry, latin wght subset; tarball sha512-rgZJ/5w3hi60swAPnrOXpZf5wEH6NTrvm4H8D9Y4b1QIFUqlX14eM3QTMU/eAznjfh0eXpO1QUqsFhiy58aoMg==), built from Google Fonts Cormorant Garamond v21; upstream https://github.com/CatharsisFonts/Cormorant",
+      "author": "The Cormorant Project Authors (Christian Thalmann, Catharsis Fonts)",
+      "license": "public/licenses/cormorant-garamond-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/fonts/hanken-grotesk-latin-wght-normal.woff2",
+      "type": "font",
+      "source": "Fontsource @fontsource-variable/hanken-grotesk 5.3.0 (npm registry, latin wght subset; tarball sha512-DOd0FqL+3cH2dfNy0JtSq9tUfxBz5mLmHMjTU0DOr3E9Zo6wxuatCl53DIPNrSPgCsnuKyM739BTIG5glCLirw==), built from Google Fonts Hanken Grotesk v12; upstream https://github.com/marcologous/hanken-grotesk",
+      "author": "The Hanken Grotesk Project Authors (Alfredo Marco Pradil, Hanken Design Co.)",
+      "license": "public/licenses/hanken-grotesk-OFL.txt",
+      "redistributionAllowed": true
+    },
+    {
+      "path": "public/images/course-dessert-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-dessert-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-garden-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-garden-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-lamb-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-lamb-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-oyster-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-oyster-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-scallop-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-scallop-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-turbot-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/course-turbot-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "PRODUCT"
+    },
+    {
+      "path": "public/images/dining-room-1600.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/dining-room-800.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "GALLERY"
+    },
+    {
+      "path": "public/images/kitchen-pass-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "CONTENT"
+    },
+    {
+      "path": "public/images/kitchen-pass-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "CONTENT"
+    },
+    {
+      "path": "public/images/maison-hero-1920.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/maison-hero-900.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/private-salon-1600.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/private-salon-800.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "HERO"
+    },
+    {
+      "path": "public/images/wine-pairing-1000.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "CONTENT"
+    },
+    {
+      "path": "public/images/wine-pairing-560.webp",
+      "type": "image",
+      "source": "TEMPORARY PLACEHOLDER: procedurally drawn with a seeded canvas script for Maison design review; not a photograph and contains no third-party pixels",
+      "author": "GetChatly AI Sites (generated placeholder)",
+      "license": "public/licenses/maison-placeholder-imagery.txt",
+      "redistributionAllowed": true,
+      "role": "CONTENT"
+    }
+  ]
+}

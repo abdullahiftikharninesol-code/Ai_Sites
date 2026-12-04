@@ -1,0 +1,58 @@
+/* Maison design tokens. Change the palette or type here; components only use these. */
+:root {
+  /* Palette */
+  --noir: #0e0d0b;
+  --noir-raised: #161412;
+  --noir-card: #1c1a17; /* forms and panels that should read above the page */
+  --smoke: #2a2724;
+  --smoke-deep: #1b1917;
+  --linen: #efe9df;
+  --linen-deep: #e3dace;
+  --champagne: #c8a96a;
+  --champagne-light: #dcc394;
+  --brass: #75592a; /* champagne darkened for text on linen */
+  --wine: #5a1e1e;
+  --wine-light: #74302c;
+
+  /* Roles */
+  --surface: var(--noir);
+  --text: var(--linen);
+  --text-muted: #b6aea2;
+  --text-faint: #958d82;
+  --ink: #1b1815;
+  --ink-muted: #5a5249;
+  --accent: var(--champagne);
+  --line: rgb(239 233 223 / 0.14);
+  --line-strong: rgb(239 233 223 / 0.3);
+  --line-ink: rgb(27 24 21 / 0.16);
+  --danger: #f0a18f;
+  --danger-ink: #8c2b1f;
+  --focus: #e9cf94;
+
+  /* Typography */
+  --font-display: "Cormorant Garamond", "Maison Display Fallback", serif;
+  --font-text: "Hanken Grotesk", "Maison Text Fallback", system-ui, sans-serif;
+  --step-label: 0.8125rem; /* 13px */
+  --step-small: 0.9375rem; /* 15px */
+  --step-0: 1.0625rem; /* 17px body */
+  --step-1: clamp(1.25rem, 1.15rem + 0.45vw, 1.5rem);
+  --step-2: clamp(1.6rem, 1.35rem + 1vw, 2.125rem);
+  --step-3: clamp(2.1rem, 1.65rem + 1.9vw, 3rem);
+  --step-4: clamp(2.6rem, 1.9rem + 3.2vw, 4.25rem);
+  --step-5: clamp(3.1rem, 2rem + 5vw, 6rem);
+  --step-6: clamp(3.6rem, 1.9rem + 7.6vw, 7rem);
+  --tracking-label: 0.2em;
+
+  /* Space and layout */
+  --gutter: clamp(1rem, 0.4rem + 3vw, 3.5rem);
+  --section: clamp(4rem, 2.5rem + 6vw, 8.5rem);
+  --max: 1320px;
+  --narrow: 780px;
+  --header-h: 76px;
+  --radius: 2px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 200ms;
+  --slow: 900ms;
+}

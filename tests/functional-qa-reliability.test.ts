@@ -205,13 +205,14 @@ describe("Binary authenticated GCS reads avoid the leaking stream transport",()=
   function client(bytes:Uint8Array,valid=true){const checksum=new CRC32C();checksum.update(Buffer.from(bytes));const request=vi.fn(async()=>({data:bytes,headers:new Headers({"x-goog-hash":`crc32c=${valid?checksum.toString():"wrong"}`})}));const download=vi.fn();return {request,download,storage:{apiEndpoint:"https://storage.googleapis.com",authClient:{request},bucket:()=>({file:()=>({download})})} as unknown as Storage};}
   it("keeps binary ZIP bytes exact, ADC, encoded object identity and CRC validation without download()",async()=>{
     const bytes=new Uint8Array([80,75,0,128,255,13]);const h=client(bytes);const storage=new GoogleCloudTemplateArtifactStorage("bucket",h.storage);
-    expect(await storage.readObject("folder/a b.zip")).toEqual(bytes);expect(h.download).not.toHaveBeenCalled();
-    expect(h.request).toHaveBeenCalledWith(expect.objectContaining({url:"https://storage.googleapis.com/storage/v1/b/bucket/o/folder%2Fa%20b.zip?alt=media",responseType:"arraybuffer"}));
+    expect(await storage.readObject("sites/templates/sample/v1/source/template.zip")).toEqual(bytes);expect(h.download).not.toHaveBeenCalled();
+    expect(h.request).toHaveBeenCalledWith(expect.objectContaining({url:"https://storage.googleapis.com/storage/v1/b/bucket/o/sites%2Ftemplates%2Fsample%2Fv1%2Fsource%2Ftemplate.zip?alt=media",responseType:"arraybuffer"}));
   });
   it("rejects corruption and preserves not-found and auth failures",async()=>{
     const h=client(new Uint8Array([1]),false),storage=new GoogleCloudTemplateArtifactStorage("bucket",h.storage);
-    await expect(storage.readObject("test")).rejects.toMatchObject({code:"CONTENT_DOWNLOAD_MISMATCH"});
-    h.request.mockRejectedValueOnce({response:{status:404}});expect(await storage.readObject("missing")).toBeUndefined();
-    h.request.mockRejectedValueOnce({response:{status:403}});await expect(storage.readObject("forbidden")).rejects.toMatchObject({response:{status:403}});
+    const object="sites/templates/sample/v1/source/template.zip";
+    await expect(storage.readObject(object)).rejects.toMatchObject({code:"CONTENT_DOWNLOAD_MISMATCH"});
+    h.request.mockRejectedValueOnce({response:{status:404}});expect(await storage.readObject(object)).toBeUndefined();
+    h.request.mockRejectedValueOnce({response:{status:403}});await expect(storage.readObject(object)).rejects.toMatchObject({response:{status:403}});
   });
 });

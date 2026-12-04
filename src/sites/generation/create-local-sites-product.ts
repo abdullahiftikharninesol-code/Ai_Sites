@@ -48,6 +48,7 @@ export interface LocalSitesProductOptions {
   readonly agentRegistry?: AgentProviderRegistry;
   readonly orchestrationAgent?: AgentProvider;
   readonly browserQAEnabled?: boolean;
+  readonly browserQA?: BrowserQARunner;
   readonly localCliScenario?: boolean;
   readonly artifacts?: ArtifactStore;
   readonly projects?: SiteProjectRepository;
@@ -98,7 +99,7 @@ export function createLocalSitesProduct(options: LocalSitesProductOptions) {
     sourceDirectory: options.templateRoot ?? resolve("tests/fixtures/react-vite-site"),
   };
   templates.register(template);
-  const browserQA = new BrowserQARunner({ artifacts });
+  const browserQA = options.browserQA ?? new BrowserQARunner({ artifacts });
   const mediaStore = new ArtifactMediaStore(artifacts);
   const pipeline = new LocalSiteGenerationPipeline({
     execution,

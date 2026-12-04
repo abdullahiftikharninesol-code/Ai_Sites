@@ -16,6 +16,20 @@ benchmark-results/
 artifacts/prompt-evals/
 .DS_Store
 tests/*
+!tests/pilot-template-context.test.ts
+!tests/pilot-template-integration.test.ts
+!tests/template-assets-infrastructure.test.ts
+!tests/catalog24-validation.test.ts
+!tests/catalog-foundation.test.ts
+!tests/catalog24-integration.test.ts
+!tests/catalog24-publication-rehearsal.test.ts
+!tests/catalog24-gallery-browser.test.ts
+!tests/catalog24-instantiation-rehearsal.test.ts
+!tests/catalog24-edit-context.test.ts
+!tests/catalog24-release.test.ts
+!tests/production-template-catalog.test.ts
+!tests/template-source-security.test.ts
+!tests/support/
 !tests/site-templates-t1.test.ts
 !tests/site-templates-t2a.test.ts
 !tests/site-templates-t2b.test.ts
@@ -48,6 +62,7 @@ tests/*
 !tests/mongodb-persistence.test.ts
 !tests/fixtures/
 tests/fixtures/*
+!tests/fixtures/catalog24-gallery-fixture-api.js
 !tests/fixtures/functional-generation-sites.ts
 !tests/fixtures/repaired-template-controls.ts
 !tests/fixtures/build-repair-sites.ts
@@ -75,6 +90,8 @@ tests/fixtures/*
 !tests/sites-redis-quota-sync.test.ts
 !tests/sites-job-credit-sync.test.ts
 docs/*
+!docs/pilot-template-reliability.md
+!docs/template-catalog-foundation.md
 !docs/template-publishing.md
 !docs/site-version-api.md
 !docs/template-reference-generation.md

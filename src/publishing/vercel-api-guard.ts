@@ -15,6 +15,13 @@ export interface VercelApiGuardOptions {
   readonly beforeRequest?: (auth: VercelAuth) => Promise<void>;
   /** Background reconciliation must also authorize cancellation against its pinned connection. */
   readonly checkCancellation?: boolean;
+  /**
+   * The token to send for the session's `auth` (renewed short-lived tokens).
+   * Called again with the rejected token after a 401: when that yields a
+   * different token the request is retried once (a 401 means Vercel did not
+   * act on it, so this is safe for writes too). Must keep the same connection.
+   */
+  readonly resolveAuth?: (auth: VercelAuth, rejectedAccessToken?: string) => Promise<VercelAuth>;
 }
 
 /** The request budget of one attempt ran out: stop and leave the outcome to reconciliation. */
@@ -64,18 +71,42 @@ export function guardVercelDeployments(
     if (used >= options.budget) throw new VercelRequestBudgetError(options.budget);
     used++;
   };
+  /** Sends with the current token; after a 401, at most one retry with a renewed one. */
+  const send = async <A extends [VercelAuth, ...unknown[]], R>(call: (...args: A) => Promise<R>, args: A, count: () => void, checked = true): Promise<R> => {
+    const resolveAuth = options.resolveAuth;
+    if (!resolveAuth) {
+      count();
+      return call(...args);
+    }
+    const [given, ...rest] = args;
+    // An unchecked request (foreground safety cancellation) is still sent if no newer token can be had.
+    const resolve = checked ? resolveAuth : (auth: VercelAuth, rejected?: string) => resolveAuth(auth, rejected).catch(() => rejected ? { ...auth, accessToken: rejected } : auth);
+    const auth = await resolve(given);
+    count();
+    try {
+      return await call(...([auth, ...rest] as unknown as A));
+    } catch (error) {
+      if (!(error instanceof VercelApiError) || error.status !== 401) throw error;
+      // A renewal outage keeps Vercel's definite 401 as the answer; a changed connection still wins.
+      const renewed = await resolve(given, auth.accessToken).catch((cause: unknown) => {
+        throw cause instanceof PublishingError && cause.code === "VERCEL_UNAVAILABLE" ? error : cause;
+      });
+      if (renewed.accessToken === auth.accessToken) throw error;
+      count();
+      return call(...([renewed, ...rest] as unknown as A));
+    }
+  };
   const write = <A extends [VercelAuth, ...unknown[]], R>(call: (...args: A) => Promise<R>, checked = true) => async (...args: A) => {
     if (checked) await options.beforeRequest?.(args[0]);
-    spend();
-    return observed(() => call(...args));
+    return observed(() => send(call, args, spend, checked));
   };
   const read = <A extends [VercelAuth, ...unknown[]], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
     for (let attempt = 0; ; attempt++) {
       await options.beforeRequest?.(args[0]);
-      spend();
       try {
-        return await call(...args);
+        return await send(call, args, spend);
       } catch (error) {
+        if (error instanceof VercelRequestBudgetError) throw error;
         observe(error);
         if (!transient(error) || attempt >= options.readRetries) throw error;
         const hinted = (error as VercelApiError).retryAfterMs;
@@ -92,7 +123,7 @@ export function guardVercelDeployments(
     uploadFile: async (...args: Parameters<VercelDeploymentsClient["uploadFile"]>) => {
       await options.beforeRequest?.(args[0]);
       counts.uploads++;
-      return observed(() => client.uploadFile(...args));
+      return observed(() => send((...a: Parameters<VercelDeploymentsClient["uploadFile"]>) => client.uploadFile(...a), args, () => undefined));
     },
     createDeployment: write((...args: Parameters<VercelDeploymentsClient["createDeployment"]>) => client.createDeployment(...args)),
     promoteDeployment: write((...args: Parameters<VercelDeploymentsClient["promoteDeployment"]>) => client.promoteDeployment(...args)),

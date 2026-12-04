@@ -1,0 +1,88 @@
+{
+  "templateKey": "ecommerce-pantry",
+  "version": 1,
+  "name": "Pantry",
+  "description": "A bright, illustrated grocery and market storefront template with product search, category browsing and a persistent basket.",
+  "categoryKey": "ecommerce",
+  "subcategory": {
+    "key": "grocery-market",
+    "name": "Grocery & market"
+  },
+  "displayOrder": 100,
+  "tags": [
+    "ecommerce",
+    "grocery",
+    "food",
+    "market",
+    "shop",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "cart",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Bricolage Grotesque with Dm Sans; self-hosted WOFF2",
+    "palette": [
+      "#fff6e5",
+      "#244234",
+      "#ef8253"
+    ],
+    "hero": "abundant ingredient still life",
+    "navigation": "market category bar",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "shop and kitchen notes",
+      "The pantry",
+      "Your basket",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/shop",
+      "label": "The pantry"
+    },
+    {
+      "path": "/basket",
+      "label": "Your basket"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

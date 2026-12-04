@@ -1,0 +1,88 @@
+{
+  "templateKey": "real-estate-urban-lettings",
+  "version": 1,
+  "name": "Urban Lettings",
+  "description": "A search-first rental and lettings template for city agents, with home filters, illustrated listings and a saved shortlist.",
+  "categoryKey": "real-estate",
+  "subcategory": {
+    "key": "rentals",
+    "name": "Rentals & lettings"
+  },
+  "displayOrder": 140,
+  "tags": [
+    "real-estate",
+    "rentals",
+    "lettings",
+    "apartments",
+    "listings",
+    "illustrated",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    },
+    {
+      "key": "search",
+      "mode": "demo"
+    },
+    {
+      "key": "filter",
+      "mode": "demo"
+    },
+    {
+      "key": "dialog",
+      "mode": "demo"
+    },
+    {
+      "key": "saved",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Albert Sans with Space Grotesk; self-hosted WOFF2",
+    "palette": [
+      "#f2f5fb",
+      "#172b4d",
+      "#3158cf"
+    ],
+    "hero": "rental-search hero",
+    "navigation": "search-focused header",
+    "imagery": "Original distributable SVG illustrations; no stock photography or external asset requests",
+    "sections": [
+      "renter checklist",
+      "Find a place",
+      "Your shortlist",
+      "Our story",
+      "Contact"
+    ]
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/homes",
+      "label": "Find a place"
+    },
+    {
+      "path": "/shortlist",
+      "label": "Your shortlist"
+    },
+    {
+      "path": "/about",
+      "label": "Our story"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

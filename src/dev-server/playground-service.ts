@@ -3,7 +3,10 @@ import { mkdir, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createMongoPersistentSitesProduct } from "../sites/generation/create-mongo-persistent-sites-product.js";
 import type { SiteId, UserId, VersionId } from "../shared/types.js";
+import { readPromptHistory } from "../sites/history/prompt-history.js";
 import { DevJobManager } from "./dev-job-manager.js";
+import { claimGenerationRequest, recoveredGeneration } from "./generation-request.js";
+import type { SiteJob } from "../sites/domain/entities.js";
 import { DevelopmentPreviewManager } from "./development-preview-manager.js";
 import { planStorageCleanup } from "../storage/storage-cleanup-planner.js";
 import { MongoStorageReferenceSource, mongoPublishingReferenceReader } from "../storage/storage-references.js";
@@ -266,7 +269,23 @@ export class PlaygroundService {
   getJob(ownerId: string, jobId: string) {
     return this.jobs.getOwned(jobId, this.#owner(ownerId));
   }
-  generate(ownerId: string, prompt: string, attachmentIds?: readonly string[], referenceIds: readonly string[] = [], templateReference?: TemplateReferenceSelection, generationRequestId?: string) {
+  async generateRequest(ownerId: string, prompt: string, attachmentIds?: readonly string[], referenceIds: readonly string[] = [], templateReference?: TemplateReferenceSelection, generationRequestId?: string) {
+    if (templateReference) return this.generate(ownerId, prompt, attachmentIds, referenceIds, templateReference, generationRequestId);
+    const owner = this.#owner(ownerId);
+    this.#assets(owner, attachmentIds, referenceIds);
+    const claim = await claimGenerationRequest(this.product.jobs, owner, this.agentProviderId, { prompt,
+      ...(generationRequestId ? { requestId: generationRequestId } : {}), attachments: attachmentIds, references: referenceIds });
+    return claim.created ? this.generate(owner, prompt, attachmentIds, referenceIds, undefined, generationRequestId, claim.job) : { id: claim.job.id };
+  }
+  async getGenerationJob(ownerId: string, jobId: string) {
+    const owner = this.#owner(ownerId), live = this.getJob(owner, jobId);
+    const saved = await this.product.jobs.getById(jobId as SiteJob["id"]);
+    if (!saved || saved.userId !== owner || saved.operation !== "GENERATE") return live;
+    const project = await this.product.projects.getById(saved.siteId);
+    const fields = await resolveTerminalJobBillingFields({ jobId: saved.id, ownerId: owner, jobs: this.product.jobs, readCanonicalQuota: this.product.readCanonicalQuota });
+    return { ...(live ?? recoveredGeneration(saved, project?.latestVersionId)), generationRequestId: saved.generationRequestId, ...fields };
+  }
+  generate(ownerId: string, prompt: string, attachmentIds?: readonly string[], referenceIds: readonly string[] = [], templateReference?: TemplateReferenceSelection, generationRequestId?: string, generationJob?: SiteJob) {
     const owner = this.#owner(ownerId);
     const assetManifest = this.#assets(owner, attachmentIds, referenceIds);
     const selection = parseTemplateReference(templateReference);
@@ -292,6 +311,7 @@ export class PlaygroundService {
     }
     const job = this.jobs.start("GENERATE", async (onIntelligence, outerRequestId) => {
       const result = attempt?.result ?? await this.product.orchestrator.generateWebsite({
+        ...(generationJob ? { generationJob } : {}),
         outerRequestId,
         userId: owner as UserId,
         prompt,
@@ -324,7 +344,7 @@ export class PlaygroundService {
         ...(billing ?? {}),
         ...(result.intelligence ? { intelligence: result.intelligence } : {}),
       };
-    }, owner);
+    }, owner, generationJob?.id);
     if (attempt) attempt.jobId = job.id;
     return job;
   }
@@ -407,7 +427,7 @@ export class PlaygroundService {
       throw error;
     }
   }
-  async siteDetail(ownerId: string, siteId: string) {
+  async siteDetail(ownerId: string, siteId: string, cursor?: string, pageSize?: string) {
     const project = await this.#project(ownerId, siteId);
     const current = project.latestVersionId
       ? await this.product.versions.getById(project.latestVersionId)
@@ -474,6 +494,7 @@ export class PlaygroundService {
           }
         : undefined,
       hostedUrl: project.publishedDeploymentId ? this.hosting.url(project.slug) : undefined,
+      ...(await readPromptHistory(this.product.jobs.history, project, this.#owner(ownerId), cursor, pageSize)),
     };
   }
   async sourceFiles(ownerId: string, siteId: string, versionId: string, requestedPath?: string) {

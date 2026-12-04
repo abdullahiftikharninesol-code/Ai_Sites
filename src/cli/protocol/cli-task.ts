@@ -9,6 +9,8 @@ export interface CliTask {
   readonly outerRequestId?: string;
   readonly jobId: string;
   readonly siteId: string;
+  /** Authenticated owner for provider-cache isolation; never rendered in model context. */
+  readonly ownerId?: string;
   readonly operation: "REPLACE_TEXT" | "GENERATE_SITE" | "EDIT_SITE";
   readonly runtime?: "LOCAL_CLI" | "SANDBOX_CLI";
   readonly agentProvider?: string;

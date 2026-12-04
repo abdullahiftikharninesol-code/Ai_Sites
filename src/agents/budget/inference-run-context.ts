@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../app/errors/application-error.js";
 import type { AgentProvider } from "../agent-provider.js";
+import { CACHE_NUMBER_FIELDS, CACHE_STRING_FIELDS, type CacheUsage } from "../cache-usage.js";
 import type { AgentId } from "../contracts/agent-contract.js";
 import { resolveAgentPrompt } from "../prompts/agent-prompt-resolution.js";
 import type {
@@ -52,7 +53,7 @@ export interface InferenceRunSummary {
   readonly reasoningTokens: number;
   readonly totalTokens: number;
   /** Successful provider responses only; absent optional fields mean the provider did not report them for every response. */
-  readonly providerUsage?: {
+  readonly providerUsage?: CacheUsage & {
     readonly inputTokens: number;
     readonly cachedInputTokens?: number;
     readonly outputTokens: number;
@@ -368,6 +369,8 @@ export class InferenceTelemetryCollector {
     reasoningComplete: true,
     totalTokens: 0,
   };
+  private readonly cacheNumbers = new Map<(typeof CACHE_NUMBER_FIELDS)[number], { total: number; complete: boolean }>(CACHE_NUMBER_FIELDS.map(key => [key, { total: 0, complete: true }]));
+  private readonly cacheStrings = new Map<(typeof CACHE_STRING_FIELDS)[number], { value?: string; complete: boolean }>(CACHE_STRING_FIELDS.map(key => [key, { complete: true }]));
 
   constructor(_clock: () => number = Date.now) {
     const stages: InferenceStage[] = [
@@ -414,7 +417,7 @@ export class InferenceTelemetryCollector {
     readonly stage: InferenceStage;
     readonly provider: string;
     readonly model?: string;
-    readonly usage: { readonly inputTokens: number; readonly cachedInputTokens?: number; readonly outputTokens: number; readonly reasoningTokens?: number; readonly totalTokens?: number };
+    readonly usage: CacheUsage & { readonly inputTokens: number; readonly cachedInputTokens?: number; readonly outputTokens: number; readonly reasoningTokens?: number; readonly totalTokens?: number };
     readonly latencyMs: number;
   }): void {
     this.providersUsed.add(info.provider);
@@ -422,6 +425,14 @@ export class InferenceTelemetryCollector {
 
     const tokens = this.providerTokens;
     tokens.responses++;
+    for (const [key, count] of this.cacheNumbers) {
+      const value = info.usage[key]; if (value === undefined) count.complete = false; else count.total += value;
+    }
+    for (const [key, state] of this.cacheStrings) {
+      const value = info.usage[key];
+      if (value === undefined || state.value !== undefined && state.value !== value) state.complete = false;
+      if (value !== undefined) state.value = value;
+    }
     tokens.inputTokens += info.usage.inputTokens;
     tokens.outputTokens += info.usage.outputTokens;
     tokens.totalTokens += info.usage.totalTokens ?? (info.usage.inputTokens + info.usage.outputTokens);
@@ -478,6 +489,8 @@ export class InferenceTelemetryCollector {
       reasoningTokens: budget.reasoningTokens,
       totalTokens: budget.totalTokens,
       ...(this.providerTokens.responses ? { providerUsage: {
+        ...Object.fromEntries([...this.cacheNumbers].filter(([, value]) => value.complete).map(([key, value]) => [key, value.total])),
+        ...Object.fromEntries([...this.cacheStrings].filter(([, value]) => value.complete && value.value !== undefined).map(([key, value]) => [key, value.value])),
         inputTokens: this.providerTokens.inputTokens,
         ...(this.providerTokens.cachedComplete ? { cachedInputTokens: this.providerTokens.cachedInputTokens } : {}),
         outputTokens: this.providerTokens.outputTokens,

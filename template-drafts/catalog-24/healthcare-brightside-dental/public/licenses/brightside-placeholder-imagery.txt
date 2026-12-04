@@ -1,0 +1,15 @@
+Brightside Dental: placeholder imagery
+
+Every file in /images is TEMPORARY PLACEHOLDER ARTWORK created for design review of this
+template. Each image was drawn procedurally with a seeded canvas script (simple shapes,
+gradients and grain). The images are not photographs, contain no third-party pixels and
+depict no real people, patients, clinicians or premises.
+
+These images must not be presented as clinical photography or as pictures of a real
+practice or team. Each one carries a visible "Placeholder artwork" label.
+
+Replace them with photography you have the rights to use before launch, update
+template-assets.json with the new source, author and license, and set `placeholder`
+to false for each replaced image in src/data/images.js.
+
+Author: GetChatly AI Sites (generated placeholder). May be redistributed with this template.

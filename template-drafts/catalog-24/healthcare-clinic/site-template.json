@@ -1,0 +1,58 @@
+{
+  "templateKey": "healthcare-clinic",
+  "version": 3,
+  "name": "Care Collective",
+  "description": "A calm, professional healthcare clinic template for medical, dental and wellness practices.",
+  "categoryKey": "healthcare",
+  "subcategory": {
+    "key": "medical-clinic",
+    "name": "Medical clinic"
+  },
+  "displayOrder": 160,
+  "tags": [
+    "healthcare",
+    "clinic",
+    "medical",
+    "wellness",
+    "doctors",
+    "appointments",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Dm Sans with Atkinson Hyperlegible; self-hosted WOFF2 and OFL notices",
+    "hero": "Care-finder hub with an appointment pathway and a contrasting three-stage service ribbon"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/services",
+      "label": "Services"
+    },
+    {
+      "path": "/team",
+      "label": "Team"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 import { copyFile, lstat, mkdir, readdir, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ApplicationError } from "../../app/errors/application-error.js";
+import { assertTemplatePath } from "../domain/template-assets.js";
+import { validateTemplateAssets } from "./template-assets.js";
 
 const EXCLUDED_DIRECTORIES = new Set([
   "node_modules",
@@ -50,10 +52,11 @@ async function walkSource(root: string, directory: string, files: string[]): Pro
   entries.sort((left, right) => left.name.localeCompare(right.name));
   for (const entry of entries) {
     const absolute = join(directory, entry.name);
-    const info = await lstat(absolute);
     const relativePath = safeRelative(root, absolute);
-    if (info.isSymbolicLink()) throw unsafe(`Symbolic links are not allowed: ${relativePath}`);
+    // Reject private files by name before touching them, even for metadata.
     if (isSecretFile(entry.name)) throw unsafe(`Private file is not allowed: ${relativePath}`);
+    const info = await lstat(absolute);
+    if (info.isSymbolicLink()) throw unsafe(`Symbolic links are not allowed: ${relativePath}`);
     if (info.isDirectory()) {
       if (!EXCLUDED_DIRECTORIES.has(entry.name)) await walkSource(root, absolute, files);
       continue;
@@ -99,6 +102,7 @@ export async function validateTemplateSource(directory: string): Promise<Validat
   await requireDirectory(join(root, "src"), "src");
   const packageFiles: string[] = [];
   await walkSource(root, root, packageFiles);
+  await validateTemplateAssets(root, packageFiles);
   return { directory: root, packageFiles };
 }
 
@@ -107,6 +111,7 @@ export async function copyCleanTemplateSource(
   destination: string,
 ): Promise<void> {
   for (const relativePath of source.packageFiles) {
+    assertTemplatePath(relativePath);
     const target = join(destination, ...relativePath.split("/"));
     await mkdir(resolve(target, ".."), { recursive: true });
     await copyFile(join(source.directory, ...relativePath.split("/")), target);

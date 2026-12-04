@@ -63,7 +63,7 @@ export function editAssetContext(manifest?: AssetManifest): string | undefined {
   const assets = assetSummaries(manifest);
   if (!assets.length) return undefined;
   return [
-    "Website images (the only image files that exist; reference them by these exact paths):",
+    "Managed website images (reference these by their exact paths; bundled template images may also exist):",
     `Asset manifest: ${JSON.stringify(assets)}`,
     ...assetUsageLines(manifest),
   ].join("\n");

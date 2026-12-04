@@ -1,0 +1,57 @@
+{
+  "templateKey": "creative-agency",
+  "version": 3,
+  "name": "Forma Studio",
+  "description": "A premium multi-page website template for creative, branding and digital agencies.",
+  "categoryKey": "agency",
+  "subcategory": {
+    "key": "design-studio",
+    "name": "Design studio"
+  },
+  "displayOrder": 30,
+  "tags": [
+    "agency",
+    "creative",
+    "branding",
+    "design",
+    "portfolio",
+    "professional",
+    "multi-page"
+  ],
+  "status": "draft",
+  "capabilities": [
+    {
+      "key": "mobile-nav",
+      "mode": "demo"
+    },
+    {
+      "key": "form",
+      "mode": "demo"
+    }
+  ],
+  "designProfile": {
+    "typography": "Manrope with Hanken Grotesk; self-hosted WOFF2 and OFL notices"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "Home"
+    },
+    {
+      "path": "/work",
+      "label": "Work"
+    },
+    {
+      "path": "/services",
+      "label": "Services"
+    },
+    {
+      "path": "/about",
+      "label": "About"
+    },
+    {
+      "path": "/contact",
+      "label": "Contact"
+    }
+  ]
+}

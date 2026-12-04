@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { CACHE_NUMBER_FIELDS, CACHE_STRING_FIELDS, reportedCacheUsage } from "../agents/cache-usage.js";
 import { ApplicationError } from "../app/errors/application-error.js";
 import type { InferenceRunSummary } from "../agents/budget/inference-run-context.js";
 import { DEFAULT_INFERENCE_BUDGET_LIMITS } from "../agents/budget/agent-run-budget.js";
@@ -188,11 +189,11 @@ export function calculateBillableTokenUsage(input: {
   readonly outputTokens?: number;
   readonly reasoningTokens?: number;
 }): BillableTokenUsage {
-  const provider = input.provider.trim().toLowerCase();
   const inputTokens = nonNegativeFinite(input.inputTokens);
   const cachedInputTokens = nonNegativeFinite(input.cachedInputTokens);
-  const billableInputTokens =
-    provider === "anthropic" ? inputTokens : Math.max(0, inputTokens - cachedInputTokens);
+  // Adapters normalize total input to include reads and writes. Writes are charged once;
+  // cached reads are excluded under the approved GetChatly policy for every provider.
+  const billableInputTokens = Math.max(0, inputTokens - cachedInputTokens);
   const billableOutputTokens = nonNegativeFinite(input.outputTokens);
   return {
     billableInputTokens,
@@ -300,6 +301,8 @@ export class SiteCreditBillingService {
     )
       return { ...job, billingStatus: "FAILED", billingErrorCode: "BILLING_MODEL_MISMATCH", creditsCharged: 0, updatedAt: new Date() };
     const usage = summary.providerUsage;
+    if (!usage || !Number.isFinite(usage.inputTokens) || !Number.isFinite(usage.outputTokens) || usage.inputTokens < 0 || usage.outputTokens < 0 || usage.inputTokens + usage.outputTokens <= 0)
+      return { ...job, billingStatus: "FAILED", billingErrorCode: "BILLING_USAGE_UNAVAILABLE", creditsCharged: 0, updatedAt: new Date() };
     const billable = calculateBillableTokenUsage({
       provider: authorization.provider,
       ...(usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : {}),
@@ -311,6 +314,11 @@ export class SiteCreditBillingService {
     void _unsettled; void _previous;
     return {
       ...rest,
+      ...reportedCacheUsage(usage),
+      ...(usage?.cachedInputTokens !== undefined ? { cachedInputTokens: usage.cachedInputTokens } : {}),
+      ...(usage?.reasoningTokens !== undefined ? { reasoningTokens: usage.reasoningTokens } : {}),
+      ...(usage?.totalTokens !== undefined ? { totalTokens: usage.totalTokens } : {}),
+      cacheCreditPolicy: "non-read-input-plus-output-v1",
       ...(usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens } : {}),
       model: authorization.modelRate.model,
       billingStatus: "PENDING",
@@ -356,7 +364,7 @@ export class SiteCreditBillingService {
       if (!claimed) return (await this.jobs.getById(job.id)) ?? job;
       if (prepared.billingStatus === "FAILED") {
         await this.releaseReservation(authorization);
-        return this.#recordNoDebit(prepared, "BILLING_MODEL_MISMATCH");
+          return this.#recordNoDebit(prepared, prepared.billingErrorCode ?? "BILLING_MODEL_MISMATCH");
       }
       pending = prepared;
     } else if (job.billingStatus !== "PENDING") {
@@ -487,7 +495,7 @@ export class SiteCreditBillingService {
 const CHARGE_INTENT_KEYS = ["billingAttemptId", "billingClaimedAt", "model", "billableInputTokens", "billableOutputTokens",
   "billableTokens", "creditsPer500Tokens", "creditsCalculated"] as const;
 const chargeIntent = (job: SiteJob): SiteJobChargeIntent =>
-  Object.fromEntries(CHARGE_INTENT_KEYS.filter((key) => job[key] !== undefined).map((key) => [key, job[key]]));
+  Object.fromEntries(([...CHARGE_INTENT_KEYS, ...CACHE_NUMBER_FIELDS, ...CACHE_STRING_FIELDS, "inputTokens", "cachedInputTokens", "outputTokens", "reasoningTokens", "totalTokens", "cacheCreditPolicy"] as const).filter((key) => job[key] !== undefined).map((key) => [key, job[key]]));
 
 /**
  * Ledger over the generic repositories. Exactly-once within this process (per-job

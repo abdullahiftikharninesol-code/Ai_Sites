@@ -4,6 +4,7 @@ import type { LocalExecutionProvider } from "../../execution/local/local-executi
 import { isAbsolute, posix } from "node:path";
 import { ApplicationError } from "../../app/errors/application-error.js";
 import { SiteArtifactSecurityScanner } from "../../site-security/site-artifact-security-scanner.js";
+import { TEMPLATE_ASSET_MANIFEST_FILE } from "../../templates/domain/template-assets.js";
 export interface SiteSourceManifestFile {
   readonly path: string;
   readonly sizeBytes: number;
@@ -25,6 +26,7 @@ export interface SiteSourceSnapshot {
 }
 /** Paths a source snapshot captures (everything else in a workspace is derived). */
 export const isSnapshotSourcePath = (path: string): boolean =>
+  path === TEMPLATE_ASSET_MANIFEST_FILE ||
   path === "package.json" ||
   path === "package-lock.json" ||
   path === "index.html" ||
@@ -94,23 +96,26 @@ export class SiteSourceSnapshotService {
     execution: LocalExecutionProvider,
     environmentId: string,
     artifactRef: string,
+    expectedSha256?: string,
   ): Promise<SiteSourceSnapshot> {
-    const { snapshot, restored } = await this.#verified(artifactRef);
+    const { snapshot, restored } = await this.#verified(artifactRef, expectedSha256);
     for (const [path, content] of restored)
       await execution.writeFileBytes(environmentId, path, content);
     return snapshot;
   }
   /** Full integrity check (shape, safe paths, per-file size and SHA-256) without writing anything. */
-  async verify(artifactRef: string): Promise<SiteSourceSnapshot> {
-    return (await this.#verified(artifactRef)).snapshot;
+  async verify(artifactRef: string, expectedSha256?: string): Promise<SiteSourceSnapshot> {
+    return (await this.#verified(artifactRef, expectedSha256)).snapshot;
   }
-  async #verified(artifactRef: string): Promise<{ readonly snapshot: SiteSourceSnapshot; readonly restored: ReadonlyMap<string, Buffer> }> {
+  async #verified(artifactRef: string, expectedSha256?: string): Promise<{ readonly snapshot: SiteSourceSnapshot; readonly restored: ReadonlyMap<string, Buffer> }> {
     const artifact = await this.artifacts.get(artifactRef);
     if (!artifact)
       throw new ApplicationError(
         "ARTIFACT_NOT_FOUND",
         `Source artifact was not found: ${artifactRef}`,
       );
+    if (expectedSha256 && createHash("sha256").update(artifact).digest("hex") !== expectedSha256)
+      throw new ApplicationError("ARTIFACT_INTEGRITY_FAILED", "Source snapshot does not match its committed checksum");
     let snapshot: SiteSourceSnapshot;
     try {
       snapshot = JSON.parse(Buffer.from(artifact).toString("utf8")) as SiteSourceSnapshot;

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { reportedCacheUsage } from "../../agents/cache-usage.js";
 import type { GeneratedAppProfile } from "../../cli/runtime/site-technical-profile.js";
 import type {
   CliAgentSessionReport,
@@ -102,8 +103,13 @@ import type {
  * release are optional: without them finalizeSuccessfulJob claims the job itself.
  */
 export type SitesBillingPort = Pick<SiteCreditBillingService, "preflight" | "finalizeSuccessfulJob"> &
-  Partial<Pick<SiteCreditBillingService, "prepareCharge" | "releaseReservation">>;
+  Partial<Pick<SiteCreditBillingService, "prepareCharge" | "releaseReservation">> & {
+    /** Local file persistence can bind actual usage to the version's atomic commit. */
+    checkpointBeforeCommit?(job: SiteJob, summary: InferenceRunSummary, authorization: BillingAuthorization): Promise<void>;
+  };
 export interface GenerateWebsiteRequest {
+  /** Accepted server-owned retry identity; never copied directly from an HTTP job ID. */
+  readonly generationJob?: SiteJob;
   readonly outerRequestId?: string;
   readonly userId: UserId;
   readonly prompt: string;
@@ -121,6 +127,8 @@ export interface GenerateWebsiteRequest {
   readonly referenceGenerationSiteId?: SiteId;
 }
 export interface EditWebsiteRequest {
+  /** Trusted caller-supplied operation identity; HTTP clients cannot select this directly. */
+  readonly jobId?: JobId;
   readonly outerRequestId?: string;
   readonly userId: UserId;
   readonly siteId: SiteId;
@@ -216,13 +224,9 @@ export class LocalSiteGenerationPipeline {
   }
   async generate(request: GenerateWebsiteRequest): Promise<SiteGenerationResult> {
     const requestProfile = analyzeRequestProfile(request.prompt);
-    assertFunctionalRequestConsistency(requestProfile.functional);
-    // Known unavailable transactions cannot be enabled by planning. Reject
-    // before planner calls, runtime provisioning, or draft project creation.
-    if (requestProfile.functional.unsupportedTransactions) assertFunctionalBackendSupport(requestProfile.functional);
     const hasVisualReference = request.assetManifest?.assets.some(isVisualReferenceAsset) ?? false;
-    const siteId = request.templateReference && request.referenceGenerationSiteId ? request.referenceGenerationSiteId : randomUUID() as SiteId;
-    const jobId = randomUUID() as JobId;
+    const siteId = request.generationJob?.siteId ?? (request.templateReference && request.referenceGenerationSiteId ? request.referenceGenerationSiteId : randomUUID() as SiteId);
+    const jobId = request.generationJob?.id ?? randomUUID() as JobId;
     const runContext = createInferenceRunContext({
       runId: jobId,
       limits: {
@@ -236,10 +240,13 @@ export class LocalSiteGenerationPipeline {
     let terminalError: unknown;
     const now = new Date();
     let job: SiteJob = {
+      ...request.generationJob,
       id: jobId,
       siteId,
       userId: request.userId,
       operation: "GENERATE",
+      prompt: request.prompt,
+      ...(request.assetManifest?.assets.length ? { attachmentCount: request.assetManifest.assets.length } : {}),
       status: "QUEUED",
       stage: "QUEUED",
       provider: request.agentProvider,
@@ -257,6 +264,11 @@ export class LocalSiteGenerationPipeline {
     let billingAuthorization: BillingAuthorization | undefined;
     try {
     await this.deps.jobs.save(job);
+    this.#emit(job, "QUEUED", 0, "Website generation queued");
+    // Accepted requests retain their exact prompt even when request review fails.
+    // These checks still precede billing, planner calls and resource provisioning.
+    assertFunctionalRequestConsistency(requestProfile.functional);
+    if (requestProfile.functional.unsupportedTransactions) assertFunctionalBackendSupport(requestProfile.functional);
     this.#scope.validate(request.prompt);
     if (request.templateReference && !this.deps.templateDesignReferences)
       throw new ApplicationError("PROVIDER_CONFIGURATION_ERROR", "Template design references are not configured");
@@ -297,7 +309,6 @@ export class LocalSiteGenerationPipeline {
     // Reference generation has no completed template baseline. Keep failed
     // candidates out of the project gallery until all generation gates pass.
     if (!templateReference) await this.deps.projects.save(project);
-    this.#emit(job, "QUEUED", 0, "Website generation queued");
 
     let requirements: SiteRequirementSpec;
     let design: SiteDesignSpec;
@@ -372,6 +383,7 @@ export class LocalSiteGenerationPipeline {
           jobId,
           siteId,
           operation: "GENERATE_SITE",
+          ownerId: request.userId,
           runtime: "LOCAL_CLI",
           agentProvider: request.agentProvider,
           generationMode: "FAST_GENERATION" as const,
@@ -538,13 +550,19 @@ export class LocalSiteGenerationPipeline {
         createdAt: new Date(),
       };
       if (templateReference) await this.deps.projects.save(resolvedProject);
-      const committedVersion = await this.#commitVersion(resolvedProject, versionDraft, 1);
+      const reportedUsage = runContext.getSummary().providerUsage;
+      if (billingAuthorization && (!reportedUsage || !Number.isFinite(reportedUsage.inputTokens) || !Number.isFinite(reportedUsage.outputTokens) || reportedUsage.inputTokens < 0 || reportedUsage.outputTokens < 0 || reportedUsage.inputTokens + reportedUsage.outputTokens <= 0))
+        throw new ApplicationError("BILLING_USAGE_UNAVAILABLE", "The provider did not report valid generation usage. The website was not saved and no credits were charged.");
+      const completedJob = this.#finalJob(job, runContext.getSummary(), true);
+      const generationIntent = billingAuthorization && this.deps.billing?.prepareCharge
+        ? this.deps.billing.prepareCharge(completedJob, runContext.getSummary(), billingAuthorization) : completedJob;
+      if (billingAuthorization && generationIntent.billingStatus === "FAILED")
+        throw new ApplicationError("BILLING_MODEL_MISMATCH", "The reported generation model does not match its authorized credit rate. The website was not saved and no credits were charged.");
+      const committedVersion = await this.#commitVersion(resolvedProject, versionDraft, 1, { generationJob: generationIntent });
       retainEnvironment = request.retainPreview === true;
-      job = this.#finalJob(job, runContext.getSummary(), true);
+      job = generationIntent;
       // The charge intent is persisted in the same write as SUCCEEDED: from here on
       // a crash leaves a PENDING job that billing recovery settles exactly once.
-      if (billingAuthorization && this.deps.billing?.prepareCharge)
-        job = this.deps.billing.prepareCharge(job, runContext.getSummary(), billingAuthorization);
       await this.deps.jobs.save(job);
       jobFinalized = true;
       if (billingAuthorization && this.deps.billing)
@@ -592,8 +610,12 @@ export class LocalSiteGenerationPipeline {
     } catch (cause) {
       terminalError = cause;
       if (!jobFinalized) {
-        job = this.#finalJob(job, runContext.getSummary(), false, cause);
-        await this.deps.jobs.save(job);
+        const committed = await this.deps.jobs.getById(job.id).catch(() => undefined);
+        if (committed?.status === "SUCCEEDED" && committed.websiteGenerated && ["PENDING", "CHARGED"].includes(committed.billingStatus)) job = committed;
+        else {
+          job = this.#finalJob(job, runContext.getSummary(), false, cause);
+          await this.deps.jobs.save(job);
+        }
       }
       recordGenerationTelemetry(this.deps.developmentTelemetry, { jobId, role: "generation", outcome: "FAILED",
         failureStage: cause instanceof ApplicationError && typeof cause.metadata?.failureStage === "string" ? cause.metadata.failureStage : siteFailureStage(cause),
@@ -608,7 +630,7 @@ export class LocalSiteGenerationPipeline {
     }
   }
   async edit(request: EditWebsiteRequest): Promise<SiteEditResult> {
-    const editJobId = randomUUID() as JobId;
+    const editJobId = request.jobId ?? randomUUID() as JobId;
     const runContext = createInferenceRunContext({
       runId: editJobId,
       limits: {
@@ -623,6 +645,8 @@ export class LocalSiteGenerationPipeline {
       siteId: request.siteId,
       userId: request.userId,
       operation: "EDIT",
+      prompt: request.instruction,
+      ...(request.assetManifest?.assets.length ? { attachmentCount: request.assetManifest.assets.length } : {}),
       status: "QUEUED",
       stage: "QUEUED",
       provider: request.agentProvider,
@@ -640,6 +664,7 @@ export class LocalSiteGenerationPipeline {
     let billingAuthorization: BillingAuthorization | undefined;
     try {
     await this.deps.jobs.save(job);
+    this.#emit(job, "QUEUED", 0, "Website edit queued");
     // Normal edits have one authoritative Targeted Edit request. A single
     // second invocation of that same role is permitted only for deterministic
     // mandatory-requirement repair; intent/planning agents stay retired.
@@ -693,6 +718,7 @@ export class LocalSiteGenerationPipeline {
         this.deps.execution,
         environment.id,
         parent.sourceArtifactRef,
+        parent.sourceSha256,
       );
       if (assetManifest && this.deps.assetMediaStore)
         for (const asset of assetManifest.assets)
@@ -710,6 +736,7 @@ export class LocalSiteGenerationPipeline {
           ...(request.outerRequestId ? { outerRequestId: request.outerRequestId } : {}),
           siteId: request.siteId,
           operation: "EDIT_SITE",
+          ownerId: request.userId,
           runtime: "LOCAL_CLI",
           agentProvider: request.agentProvider,
           userRequest: request.instruction,
@@ -855,16 +882,19 @@ export class LocalSiteGenerationPipeline {
           : {}),
         createdAt: new Date(),
       };
+      const completedEdit = this.#finalJob(job, runContext.getSummary(), true);
+      const editIntent = billingAuthorization && this.deps.billing?.prepareCharge ? this.deps.billing.prepareCharge(completedEdit, runContext.getSummary(), billingAuthorization) : completedEdit;
+      if (billingAuthorization && editIntent.billingStatus === "FAILED") throw new ApplicationError(editIntent.billingErrorCode === "BILLING_USAGE_UNAVAILABLE" ? "BILLING_USAGE_UNAVAILABLE" : "BILLING_MODEL_MISMATCH", "The provider's edit usage or model could not be priced; no change was saved or charged.");
+      if (billingAuthorization) await this.deps.billing?.checkpointBeforeCommit?.(completedEdit, runContext.getSummary(), billingAuthorization);
       const committedVersion = await this.#commitVersion(
         { ...project, lastEditPrompt: request.instruction },
         versionDraft,
         versionNumber,
+        { billingJob: editIntent },
       );
-      job = this.#finalJob(job, runContext.getSummary(), true);
+      job = editIntent;
       // The charge intent is persisted in the same write as SUCCEEDED: from here on
       // a crash leaves a PENDING job that billing recovery settles exactly once.
-      if (billingAuthorization && this.deps.billing?.prepareCharge)
-        job = this.deps.billing.prepareCharge(job, runContext.getSummary(), billingAuthorization);
       await this.deps.jobs.save(job);
       jobFinalized = true;
       if (billingAuthorization && this.deps.billing)
@@ -934,7 +964,7 @@ export class LocalSiteGenerationPipeline {
     if (!version) throw new ApplicationError("VERSION_NOT_FOUND", "Site version was not found");
     const environment = await this.deps.execution.createEnvironment({});
     try {
-      await this.#snapshots.restore(this.deps.execution, environment.id, version.sourceArtifactRef);
+      await this.#snapshots.restore(this.deps.execution, environment.id, version.sourceArtifactRef, version.sourceSha256);
       this.#packages.validate(await this.deps.execution.readFile(environment.id, "package.json"));
       const install = await this.deps.execution.executeCommand(environment.id, {
         executable: "npm",
@@ -977,7 +1007,7 @@ export class LocalSiteGenerationPipeline {
       throw new ApplicationError("ROLLBACK_UNAVAILABLE", "No previous saved version is available to restore.");
     }
     try {
-      await this.#snapshots.verify(previous.sourceArtifactRef);
+      await this.#snapshots.verify(previous.sourceArtifactRef, previous.sourceSha256);
       if (previous.assetManifestArtifactRef && !(await this.deps.artifacts.exists(previous.assetManifestArtifactRef)))
         throw new ApplicationError("ARTIFACT_NOT_FOUND", "Previous asset manifest is missing");
     } catch (cause) {
@@ -1311,6 +1341,7 @@ export class LocalSiteGenerationPipeline {
       ...(usage
         ? {
             inputTokens: usage.inputTokens,
+            ...reportedCacheUsage(usage),
             ...(usage.cachedInputTokens !== undefined
               ? { cachedInputTokens: usage.cachedInputTokens }
               : {}),

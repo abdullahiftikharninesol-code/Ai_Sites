@@ -1,0 +1,127 @@
+{
+  "lineupSource": "User-approved lineup supplied during implementation",
+  "templates": [
+    {
+      "key": "modern-saas",
+      "name": "Northstar",
+      "category": "saas"
+    },
+    {
+      "key": "saas-vector",
+      "name": "Vector",
+      "category": "saas"
+    },
+    {
+      "key": "creative-agency",
+      "name": "Forma Studio",
+      "category": "agency"
+    },
+    {
+      "key": "agency-kinetic",
+      "name": "Kinetic",
+      "category": "agency"
+    },
+    {
+      "key": "personal-portfolio",
+      "name": "Monograph",
+      "category": "portfolio"
+    },
+    {
+      "key": "portfolio-lightbox",
+      "name": "Lightbox",
+      "category": "portfolio"
+    },
+    {
+      "key": "corporate-business",
+      "name": "Meridian",
+      "category": "business"
+    },
+    {
+      "key": "business-groundwork",
+      "name": "Groundwork",
+      "category": "business"
+    },
+    {
+      "key": "ecommerce-store",
+      "name": "Atelier",
+      "category": "ecommerce"
+    },
+    {
+      "key": "ecommerce-pantry",
+      "name": "Pantry",
+      "category": "ecommerce"
+    },
+    {
+      "key": "restaurant-maison",
+      "name": "Maison",
+      "category": "restaurant"
+    },
+    {
+      "key": "restaurant-corner",
+      "name": "Corner",
+      "category": "restaurant"
+    },
+    {
+      "key": "real-estate",
+      "name": "Estate",
+      "category": "real-estate"
+    },
+    {
+      "key": "real-estate-urban-lettings",
+      "name": "Urban Lettings",
+      "category": "real-estate"
+    },
+    {
+      "key": "healthcare-brightside-dental",
+      "name": "Brightside Dental",
+      "category": "healthcare"
+    },
+    {
+      "key": "healthcare-clinic",
+      "name": "Care Collective",
+      "category": "healthcare"
+    },
+    {
+      "key": "beauty-wellness-lumen-spa",
+      "name": "Lumen Spa",
+      "category": "beauty-wellness"
+    },
+    {
+      "key": "beauty-wellness-studio-glow",
+      "name": "Studio Glow",
+      "category": "beauty-wellness"
+    },
+    {
+      "key": "education-academy",
+      "name": "Academy",
+      "category": "education"
+    },
+    {
+      "key": "education-ivy-school",
+      "name": "Ivy School",
+      "category": "education"
+    },
+    {
+      "key": "travel-wayfarer",
+      "name": "Wayfarer",
+      "category": "travel"
+    },
+    {
+      "key": "travel-harbor-house",
+      "name": "Harbor House",
+      "category": "travel"
+    },
+    {
+      "key": "events-summit",
+      "name": "Summit",
+      "category": "events"
+    },
+    {
+      "key": "events-celebrate",
+      "name": "Celebrate",
+      "category": "events"
+    }
+  ],
+  "legacyRestaurant": "templates/restaurant remains unchanged outside this isolated catalog",
+  "status": "LOCAL_DRAFTS_ONLY"
+}

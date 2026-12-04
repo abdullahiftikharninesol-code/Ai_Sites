@@ -1,3 +1,4 @@
+import { arrayHistoryReader } from "../sites/history/prompt-history.js";
 import type {
   SiteDeployment,
   SiteJob,
@@ -75,11 +76,16 @@ export class InMemorySiteVersionRepository implements SiteVersionRepository {
 }
 export class InMemorySiteJobRepository implements SiteJobRepository {
   readonly #items = new Map<JobId, SiteJob>();
+  readonly history = arrayHistoryReader(() => [...this.#items.values()].map(job => ({ ...job, userId: String(job.userId) })));
   async getById(id: JobId) {
     return this.#items.get(id);
   }
   async save(job: SiteJob) {
     this.#items.set(job.id, structuredClone(job));
+  }
+  async claimGeneration(job: SiteJob) {
+    if (this.#items.has(job.id)) return false;
+    this.#items.set(job.id, structuredClone(job)); return true;
   }
   async claimBilling(id: JobId, intent?: SiteJobChargeIntent) {
     const job = this.#items.get(id);
